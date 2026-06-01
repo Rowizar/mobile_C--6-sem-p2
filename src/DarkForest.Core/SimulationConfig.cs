@@ -15,8 +15,8 @@ public sealed record SimulationConfig
     // ---- World ----
     public int Seed { get; init; }
     public int StarCount { get; init; } = 200;
-    public double FieldWidth { get; init; } = 1000;
-    public double FieldHeight { get; init; } = 1000;
+    public double FieldWidth { get; init; } = 600;
+    public double FieldHeight { get; init; } = 600;
     public int Ticks { get; init; } = 1000;
     public SimulationMode Mode { get; init; } = SimulationMode.Classic;
 
@@ -54,7 +54,7 @@ public sealed record SimulationConfig
     public double DetectionSensitivity { get; init; } = 1000;
 
     // ---- Combat ----
-    public double StrikePower { get; init; } = 50;
+    public double StrikePower { get; init; } = 200;
 
     /// <summary>Defence per unit of current tech level; a strike kills when its power ≥ defence.</summary>
     public double DefensePerTechLevel { get; init; } = 1;
