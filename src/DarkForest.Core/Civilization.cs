@@ -78,6 +78,9 @@ public sealed class Civilization
     public IReadOnlyList<KnownContact> KnownContacts() =>
         _knownContacts.Values.OrderBy(c => c.SourceId).ToList();
 
+    /// <summary>How many distinct sources this civilization currently knows about (cheap, for snapshots).</summary>
+    public int KnownContactCount => _knownContacts.Count;
+
     private double HistoryValue(List<double> history, int tick)
     {
         var index = tick - CreatedAtTick;

@@ -1,0 +1,383 @@
+namespace DarkForest.Core;
+
+/// <summary>
+/// Owns the world and advances it one tick at a time in a strictly fixed order.
+/// Determinism is the engine's central contract: one seed must replay a
+/// bit-for-bit identical run, so every per-tick traversal goes over the
+/// id-ordered civilization list (never a dictionary/hash set) and every random
+/// draw flows through the single seeded <see cref="Random"/>.
+///
+/// The tick order is the contract from the spec and must not be reshuffled:
+///   1. grow + tech-explode developing civs, record this tick's emission/level;
+///   2. advance strikes, collect arrivals;
+///   3. analytic detection with signal delay (Δ), refreshing known contacts;
+///   4. poll strategies on their (stale) knowledge;
+///   5. apply decisions — launch strikes, colonize, remember posture;
+///   6. resolve arrived strikes against the target's *current* defence;
+///   7. take a snapshot and raise TickCompleted.
+/// </summary>
+public sealed class SimulationEngine
+{
+    private readonly SimulationConfig _config;
+    private readonly Random _random;
+    private readonly Galaxy _galaxy;
+    private readonly List<Civilization> _civilizations; // ordered by id; may grow via colonization
+    private readonly List<Strike> _strikesInFlight = new();
+    private readonly List<SimulationSnapshot> _snapshots = new();
+
+    private Civilization?[] _occupantByStar = null!; // index == star id; set in InitializeWorldState
+    private IReadOnlyDictionary<string, int> _initialByStrategy = null!;
+    private IReadOnlyList<string> _strategyNames = null!; // distinct names, sorted, for stable result columns
+    private int _nextCivId;
+    private int _strikesLaunched;
+    private int _civilizationsDestroyed;
+    private int _techExplosions;
+
+    /// <summary>Build a full run from a config: galaxy and starting population are seeded from it.</summary>
+    public SimulationEngine(SimulationConfig config)
+    {
+        _config = config;
+        _random = new Random(config.Seed);
+        _galaxy = GalaxyGenerator.Generate(_random, config.StarCount, config.FieldWidth, config.FieldHeight);
+        _civilizations = WorldBuilder.PlaceStartingCivilizations(config, _galaxy, _random).ToList();
+        InitializeWorldState();
+    }
+
+    /// <summary>
+    /// Build a run from an explicit galaxy, population and random source. Used by
+    /// tests to inject a known world (e.g. to prove the run is independent of the
+    /// order civilizations are supplied in — they are re-sorted by id here).
+    /// </summary>
+    public SimulationEngine(SimulationConfig config, Galaxy galaxy, IEnumerable<Civilization> civilizations, Random random)
+    {
+        _config = config;
+        _random = random;
+        _galaxy = galaxy;
+        _civilizations = civilizations.OrderBy(c => c.Id).ToList();
+        InitializeWorldState();
+    }
+
+    // ---- Events (classic .NET event surface; the GUI and CLI subscribe) ----
+    public event EventHandler<TickCompletedEventArgs>? TickCompleted;
+    public event EventHandler<SignalDetectedEventArgs>? SignalDetected;
+    public event EventHandler<FirstContactEventArgs>? FirstContact;
+    public event EventHandler<StrikeLaunchedEventArgs>? StrikeLaunched;
+    public event EventHandler<StrikeArrivedEventArgs>? StrikeArrived;
+    public event EventHandler<CivilizationDestroyedEventArgs>? CivilizationDestroyed;
+    public event EventHandler<TechExplosionEventArgs>? TechExplosion;
+
+    public Galaxy Galaxy => _galaxy;
+    public IReadOnlyList<Civilization> Civilizations => _civilizations;
+    public IReadOnlyList<Strike> StrikesInFlight => _strikesInFlight;
+    public IReadOnlyList<SimulationSnapshot> Snapshots => _snapshots;
+    public int CurrentTick { get; private set; }
+    public int TotalStrikesLaunched => _strikesLaunched;
+    public int TotalCivilizationsDestroyed => _civilizationsDestroyed;
+    public int TotalTechExplosions => _techExplosions;
+
+    /// <summary>Advance the world by one tick and return the snapshot taken at its end.</summary>
+    public SimulationSnapshot Step()
+    {
+        GrowAndRecord();                 // phase 1
+        var arrived = AdvanceStrikes();  // phase 2
+        DetectContacts();                // phase 3
+        var decisions = PollStrategies(); // phase 4
+        ApplyDecisions(decisions);       // phase 5
+        ResolveArrivedStrikes(arrived);  // phase 6
+        return CompleteTick();           // phase 7
+    }
+
+    /// <summary>Run until the configured tick count and return the summary result.</summary>
+    public SimulationResult Run() => Run(_config.Ticks);
+
+    /// <summary>Run until <paramref name="maxTicks"/> ticks have been processed.</summary>
+    public SimulationResult Run(int maxTicks)
+    {
+        while (CurrentTick < maxTicks)
+            Step();
+        return BuildResult(CurrentTick);
+    }
+
+    // ---- Phase 1: growth, tech explosions, emission history ----
+    private void GrowAndRecord()
+    {
+        foreach (var civ in _civilizations)
+        {
+            if (!civ.IsAlive)
+                continue;
+
+            if (civ.Posture == DevelopmentPosture.Develop)
+            {
+                civ.TechLevel += _config.GrowthRate;
+
+                // One random draw per developing civ, in id order: developing is what
+                // exposes you, so only the developing pay the explosion lottery.
+                if (_random.NextDouble() < _config.ExplosionProbability)
+                {
+                    civ.TechLevel *= _config.ExplosionFactor;
+                    _techExplosions++;
+                    TechExplosion?.Invoke(this, new TechExplosionEventArgs(civ, civ.TechLevel));
+                }
+            }
+
+            // Record what the universe will later perceive of this civ at this tick.
+            civ.RecordHistory(ComputeEmission(civ), civ.TechLevel);
+        }
+    }
+
+    private double ComputeEmission(Civilization civ)
+    {
+        var baseEmission = civ.TechLevel * _config.EmissionPerTechLevel;
+        return civ.Posture == DevelopmentPosture.LayLow
+            ? baseEmission * _config.LayLowEmissionFactor // actively hiding cuts the signal
+            : baseEmission;
+    }
+
+    // ---- Phase 2: advance strikes, split off arrivals ----
+    private List<Strike> AdvanceStrikes()
+    {
+        var arrived = new List<Strike>();
+        var stillFlying = new List<Strike>(_strikesInFlight.Count);
+        foreach (var strike in _strikesInFlight)
+        {
+            strike.Advance();
+            if (strike.HasArrived)
+                arrived.Add(strike);
+            else
+                stillFlying.Add(strike);
+        }
+
+        _strikesInFlight.Clear();
+        _strikesInFlight.AddRange(stillFlying);
+        return arrived;
+    }
+
+    // ---- Phase 3: analytic detection with signal delay ----
+    private void DetectContacts()
+    {
+        foreach (var observer in _civilizations)
+        {
+            if (!observer.IsAlive)
+                continue;
+
+            foreach (var source in _civilizations)
+            {
+                if (source.Id == observer.Id)
+                    continue;
+
+                var observerStar = observer.Star.Id;
+                var sourceStar = source.Star.Id;
+
+                // The signal we receive now left the source Δ ticks ago.
+                var delay = (int)Math.Floor(_galaxy.Distance(observerStar, sourceStar) / _config.SignalSpeed);
+                var sourceStateTick = CurrentTick - delay;
+
+                var pastEmission = source.EmissionAt(sourceStateTick);
+                if (pastEmission <= 0)
+                    continue; // source emitted nothing then (or did not yet exist)
+
+                // Deterministic threshold: perceived signal vs the observer's sensitivity.
+                var perceived = pastEmission / _galaxy.SquaredDistance(observerStar, sourceStar);
+                if (perceived < _config.BaseSensitivity)
+                    continue;
+
+                var contact = new KnownContact(
+                    SourceId: source.Id,
+                    ObservedAtTick: CurrentTick,
+                    SourceStateTick: sourceStateTick,
+                    PerceivedTechLevel: source.TechLevelAt(sourceStateTick),
+                    Position: source.Star.Position);
+
+                var isFirstContact = !observer.TryGetContact(source.Id, out _);
+                observer.RecordContact(contact);
+
+                SignalDetected?.Invoke(this, new SignalDetectedEventArgs(observer, contact));
+                if (isFirstContact)
+                    FirstContact?.Invoke(this, new FirstContactEventArgs(observer, source));
+            }
+        }
+    }
+
+    // ---- Phase 4: poll strategies (pure decisions over stale knowledge) ----
+    private List<(Civilization Civ, CivilizationDecision Decision)> PollStrategies()
+    {
+        var context = new SimulationContext(CurrentTick, _config.Mode, _config.ThreatTechThreshold);
+        var decisions = new List<(Civilization, CivilizationDecision)>();
+        foreach (var civ in _civilizations)
+        {
+            if (!civ.IsAlive)
+                continue;
+
+            // Colonization candidates are left empty for the core strategies (none
+            // colonize). When an Expander is added this is where its empty-neighbour
+            // list would be computed; the contract already carries it.
+            var view = new CivilizationView(
+                civ.Id, civ.Star, civ.TechLevel, civ.Posture, Array.Empty<Star>());
+
+            decisions.Add((civ, civ.Strategy.Decide(view, civ.KnownContacts(), context)));
+        }
+
+        return decisions;
+    }
+
+    // ---- Phase 5: apply decisions ----
+    private void ApplyDecisions(List<(Civilization Civ, CivilizationDecision Decision)> decisions)
+    {
+        foreach (var (civ, decision) in decisions)
+        {
+            civ.Posture = decision.Posture; // takes effect from next tick's growth
+
+            switch (decision.Action)
+            {
+                case CivilizationAction.Strike strike:
+                    LaunchStrike(civ, strike.Target);
+                    break;
+                case CivilizationAction.Colonize colonize:
+                    Colonize(civ, colonize.Target);
+                    break;
+                case CivilizationAction.StaySilent:
+                    break;
+            }
+        }
+    }
+
+    private void LaunchStrike(Civilization aggressor, KnownContact target)
+    {
+        var targetCiv = _civilizations[target.SourceId]; // ids are contiguous: index == id
+        if (targetCiv.Star.Id == aggressor.Star.Id)
+            return; // never strike yourself
+
+        var strike = new Strike(
+            aggressorId: aggressor.Id,
+            targetStarId: targetCiv.Star.Id,
+            origin: aggressor.Star.Position,
+            target: targetCiv.Star.Position, // exact position; only the tech estimate was stale
+            launchedAtTick: CurrentTick,
+            speed: _config.StrikeSpeed,
+            power: _config.StrikePower);
+
+        _strikesInFlight.Add(strike);
+        _strikesLaunched++;
+        StrikeLaunched?.Invoke(this, new StrikeLaunchedEventArgs(strike));
+    }
+
+    private void Colonize(Civilization colonizer, Star target)
+    {
+        if (_occupantByStar[target.Id] is { IsAlive: true })
+            return; // already taken
+
+        // Born after this tick's growth phase, so it first emits next tick — hence
+        // createdAtTick = CurrentTick + 1 keeps its emission history aligned.
+        var colony = new Civilization(
+            id: _nextCivId++,
+            star: target,
+            strategy: colonizer.Strategy,
+            initialTechLevel: _config.InitialTechLevel,
+            createdAtTick: CurrentTick + 1);
+
+        _civilizations.Add(colony);
+        _occupantByStar[target.Id] = colony;
+    }
+
+    // ---- Phase 6: resolve arrivals against current defence ----
+    private void ResolveArrivedStrikes(List<Strike> arrived)
+    {
+        foreach (var strike in arrived)
+        {
+            var occupant = _occupantByStar[strike.TargetStarId];
+            if (occupant is not { IsAlive: true })
+            {
+                // The star is empty (target already gone, or was never there): a wasted strike.
+                StrikeArrived?.Invoke(this, new StrikeArrivedEventArgs(strike, null, false));
+                continue;
+            }
+
+            // Defence scales with the target's CURRENT tech level — a civ that grew or
+            // exploded during the strike's flight may now out-defend it and survive.
+            var defence = occupant.TechLevel * _config.DefensePerTechLevel;
+            var destroyed = strike.Power >= defence;
+
+            if (destroyed)
+            {
+                occupant.Kill();
+                _occupantByStar[strike.TargetStarId] = null;
+                _civilizationsDestroyed++;
+                CivilizationDestroyed?.Invoke(
+                    this, new CivilizationDestroyedEventArgs(occupant, _civilizations[strike.AggressorId]));
+            }
+
+            StrikeArrived?.Invoke(this, new StrikeArrivedEventArgs(strike, occupant, destroyed));
+        }
+    }
+
+    // ---- Phase 7: snapshot ----
+    private SimulationSnapshot CompleteTick()
+    {
+        var snapshot = BuildSnapshot();
+        _snapshots.Add(snapshot);
+        TickCompleted?.Invoke(this, new TickCompletedEventArgs(snapshot));
+        CurrentTick++;
+        return snapshot;
+    }
+
+    private SimulationSnapshot BuildSnapshot()
+    {
+        var aliveByStrategy = new Dictionary<string, int>();
+        var totalAlive = 0;
+        var totalContacts = 0;
+        foreach (var civ in _civilizations)
+        {
+            if (!civ.IsAlive)
+                continue;
+            totalAlive++;
+            totalContacts += civ.KnownContactCount;
+            aliveByStrategy[civ.Strategy.Name] = aliveByStrategy.GetValueOrDefault(civ.Strategy.Name) + 1;
+        }
+
+        return new SimulationSnapshot(CurrentTick, aliveByStrategy, totalAlive, totalContacts, _strikesInFlight.Count);
+    }
+
+    private SimulationResult BuildResult(int ticksRun)
+    {
+        var survivors = _strategyNames.ToDictionary(name => name, _ => 0);
+        foreach (var civ in _civilizations)
+        {
+            if (civ.IsAlive)
+                survivors[civ.Strategy.Name]++;
+        }
+
+        return new SimulationResult(
+            _config.Seed,
+            _config.Mode,
+            ticksRun,
+            _initialByStrategy,
+            survivors,
+            _strikesLaunched,
+            _civilizationsDestroyed,
+            _techExplosions);
+    }
+
+    private void InitializeWorldState()
+    {
+        // The engine indexes both civilizations and star occupancy by id, so ids must
+        // be contiguous from 0. WorldBuilder guarantees this; validate injected worlds.
+        for (var i = 0; i < _civilizations.Count; i++)
+        {
+            if (_civilizations[i].Id != i)
+                throw new ArgumentException(
+                    $"Civilization ids must be contiguous and ordered from 0; expected {i} but got {_civilizations[i].Id}.");
+        }
+
+        _occupantByStar = new Civilization?[_galaxy.Count];
+        foreach (var civ in _civilizations)
+            _occupantByStar[civ.Star.Id] = civ;
+
+        _nextCivId = _civilizations.Count;
+
+        var initial = new Dictionary<string, int>();
+        foreach (var civ in _civilizations)
+            initial[civ.Strategy.Name] = initial.GetValueOrDefault(civ.Strategy.Name) + 1;
+        _initialByStrategy = initial;
+        _strategyNames = initial.Keys.OrderBy(n => n).ToList();
+    }
+}
