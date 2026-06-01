@@ -19,7 +19,7 @@ public class SimulationEngineTests
         ExplosionFactor = 3,
         EmissionPerTechLevel = 1,
         LayLowEmissionFactor = 0.1,
-        BaseSensitivity = 0.0001,
+        DetectionSensitivity = 1000,
         StrikePower = 50,
         DefensePerTechLevel = 1,
         Mode = SimulationMode.Classic,
@@ -54,7 +54,7 @@ public class SimulationEngineTests
             FieldWidth = 300,
             FieldHeight = 300,
             SignalSpeed = 30,
-            BaseSensitivity = 0.0005,
+            DetectionSensitivity = 5000,
             ExplosionProbability = 0.01, // randomness on — same seed must still match
             StartingStrategies = new[]
             {
@@ -81,7 +81,7 @@ public class SimulationEngineTests
             FieldWidth = 100,
             FieldHeight = 100,
             SignalSpeed = 10,
-            BaseSensitivity = 0.001,
+            DetectionSensitivity = 2000,
             ExplosionProbability = 0.02,
         };
 
@@ -108,7 +108,7 @@ public class SimulationEngineTests
     [Fact]
     public void Detection_WithinThreshold_RecordsContact()
     {
-        var cfg = Cfg() with { SignalSpeed = 100, BaseSensitivity = 0.001, Ticks = 40 };
+        var cfg = Cfg() with { SignalSpeed = 100, DetectionSensitivity = 1000, Ticks = 40 };
         var (galaxy, civs) = World(cfg, (new AlwaysDevelop(), 0, 0), (new AlwaysDevelop(), 50, 0));
 
         var engine = new SimulationEngine(cfg, galaxy, civs, new Random(1));
@@ -120,7 +120,7 @@ public class SimulationEngineTests
     [Fact]
     public void Detection_BeyondThreshold_RecordsNothing()
     {
-        var cfg = Cfg() with { SignalSpeed = 100, BaseSensitivity = 0.001, Ticks = 40 };
+        var cfg = Cfg() with { SignalSpeed = 100, DetectionSensitivity = 1000, Ticks = 40 };
         var (galaxy, civs) = World(cfg, (new AlwaysDevelop(), 0, 0), (new AlwaysDevelop(), 900, 0));
 
         var engine = new SimulationEngine(cfg, galaxy, civs, new Random(1));
@@ -133,7 +133,7 @@ public class SimulationEngineTests
     public void KnownContact_SourceStateTick_LagsByTheSignalDelay()
     {
         // Distance 100 at signal speed 10 → Δ = 10 ticks of staleness.
-        var cfg = Cfg() with { SignalSpeed = 10, BaseSensitivity = 0.0001, Ticks = 20 };
+        var cfg = Cfg() with { SignalSpeed = 10, DetectionSensitivity = 20000, Ticks = 20 };
         var (galaxy, civs) = World(cfg, (new AlwaysDevelop(), 0, 0), (new AlwaysDevelop(), 100, 0));
 
         var engine = new SimulationEngine(cfg, galaxy, civs, new Random(1));
@@ -181,7 +181,7 @@ public class SimulationEngineTests
             StrikePower = 50,
             GrowthRate = 0.1,
             Ticks = 20,
-            BaseSensitivity = 1e-9,
+            DetectionSensitivity = 1e6,
         };
         var (galaxy, civs) = World(cfg, (new StrikeFirstKnown(), 0, 0), (new AlwaysDevelop(), 100, 0));
 
@@ -205,7 +205,7 @@ public class SimulationEngineTests
             StrikePower = 5,
             GrowthRate = 1.0,   // target races past power 5 before the strike lands
             Ticks = 20,
-            BaseSensitivity = 1e-9,
+            DetectionSensitivity = 1e6,
         };
         var (galaxy, civs) = World(cfg, (new StrikeFirstKnown(), 0, 0), (new AlwaysDevelop(), 100, 0));
 
@@ -226,7 +226,7 @@ public class SimulationEngineTests
             StrikePower = 50,
             GrowthRate = 0.1,
             Ticks = 10,
-            BaseSensitivity = 1e-9,
+            DetectionSensitivity = 1e6,
         };
         var (galaxy, civs) = World(cfg, (new StrikeFirstKnown(), 0, 0), (new AlwaysDevelop(), 100, 0));
         var engine = new SimulationEngine(cfg, galaxy, civs, new Random(1));

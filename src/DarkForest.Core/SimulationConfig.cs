@@ -45,8 +45,13 @@ public sealed record SimulationConfig
     /// <summary>Factor (&lt;1) applied to emission while laying low.</summary>
     public double LayLowEmissionFactor { get; init; } = 0.1;
 
-    /// <summary>Detection threshold: an observer perceives a source when emission / distance² ≥ this.</summary>
-    public double BaseSensitivity { get; init; } = 0.01;
+    /// <summary>
+    /// How easily detectors pick up a signal. Higher means easier detection: an
+    /// observer perceives a source when <c>emission · DetectionSensitivity ≥ distance²</c>
+    /// (equivalently, the detection threshold is <c>1 / DetectionSensitivity</c>).
+    /// This is the knob the phase-diagram sweep ramps — raising it darkens the forest.
+    /// </summary>
+    public double DetectionSensitivity { get; init; } = 1000;
 
     // ---- Combat ----
     public double StrikePower { get; init; } = 50;

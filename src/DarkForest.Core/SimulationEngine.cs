@@ -176,9 +176,10 @@ public sealed class SimulationEngine
                 if (pastEmission <= 0)
                     continue; // source emitted nothing then (or did not yet exist)
 
-                // Deterministic threshold: perceived signal vs the observer's sensitivity.
-                var perceived = pastEmission / _galaxy.SquaredDistance(observerStar, sourceStar);
-                if (perceived < _config.BaseSensitivity)
+                // Deterministic detection: the signal falls off as 1/distance², and higher
+                // sensitivity makes detection easier. Detect when emission·sensitivity ≥ distance²
+                // (the threshold form perceived ≥ 1/sensitivity, rearranged to avoid a division).
+                if (pastEmission * _config.DetectionSensitivity < _galaxy.SquaredDistance(observerStar, sourceStar))
                     continue;
 
                 var contact = new KnownContact(

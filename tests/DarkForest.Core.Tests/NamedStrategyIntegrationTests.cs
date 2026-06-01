@@ -21,7 +21,7 @@ public class NamedStrategyIntegrationTests
         ExplosionProbability = 0,
         EmissionPerTechLevel = 1,
         LayLowEmissionFactor = 0.1,
-        BaseSensitivity = 1e-9,
+        DetectionSensitivity = 1e6,
         StrikePower = 1000,  // far above the broadcaster's tech for the whole run
         DefensePerTechLevel = 1,
         ThreatTechThreshold = 0,
