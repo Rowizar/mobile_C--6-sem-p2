@@ -14,5 +14,6 @@ public sealed record GalaxyFrame(
     IReadOnlyList<CivDot> Civs,
     IReadOnlyList<StrikeSegment> Strikes,
     IReadOnlyList<EffectShape> Effects,
+    IReadOnlyList<AllianceLink> AllianceLinks,
     IReadOnlyList<KnowledgeLine> KnowledgeLines,
     SelectionMarker? Selection);

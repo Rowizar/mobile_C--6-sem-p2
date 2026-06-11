@@ -18,6 +18,8 @@ public sealed record EventEntry(int Tick, string Message, EventKind Kind)
         new ImmutableSolidColorBrush(Color.FromRgb(0xE8, 0x55, 0x4D));
     private static readonly IImmutableSolidColorBrush ExplosionBrush =
         new ImmutableSolidColorBrush(Color.FromRgb(0xA8, 0xC0, 0xE8));
+    private static readonly IImmutableSolidColorBrush AllianceBrush =
+        new ImmutableSolidColorBrush(Color.FromRgb(0x86, 0xD9, 0xB0));
 
     public string TickLabel => $"t={Tick}";
 
@@ -27,6 +29,7 @@ public sealed record EventEntry(int Tick, string Message, EventKind Kind)
         EventKind.Strike => StrikeBrush,
         EventKind.Kill => KillBrush,
         EventKind.Explosion => ExplosionBrush,
+        EventKind.Alliance => AllianceBrush,
         _ => InfoBrush,
     };
 }

@@ -75,6 +75,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private int _strikesInFlightCount;
     [ObservableProperty] private int _destroyed;
     [ObservableProperty] private int _explosions;
+    [ObservableProperty] private int _alliancesFormed;
     [ObservableProperty] private int _hidingCount;
     [ObservableProperty] private int _knownContactsCount;
     [ObservableProperty] private int _speedLevel = 3;
@@ -101,6 +102,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private string _selectedTech = "";
     [ObservableProperty] private string _selectedAge = "";
     [ObservableProperty] private int _selectedContactsCount;
+    [ObservableProperty] private string _selectedAllies = "";
 
     // Parameterless ctor for the XAML previewer; uses default settings.
     public MainWindowViewModel() : this(new AppSettings())
@@ -352,6 +354,15 @@ public partial class MainWindowViewModel : ViewModelBase
             _fx.Add(new FxRecord(FxKind.Explosion, e.Civilization.Star.Position.X, e.Civilization.Star.Position.Y, _engine.CurrentTick));
             Log(EventKind.Explosion, $"техвзрыв: {Label(e.Civilization)} → уровень {e.NewTechLevel:F0}");
         };
+
+        engine.AllianceProposed += (_, e) =>
+            Log(EventKind.Info, $"{Label(e.Proposer)} шлёт предложение союза → {Label(e.Target)}");
+
+        engine.AllianceFormed += (_, e) =>
+            Log(EventKind.Alliance, $"союз заключён: {Label(e.First)} ⇄ {Label(e.Second)}");
+
+        engine.AllianceRefused += (_, e) =>
+            Log(EventKind.Strike, $"{Label(e.Refuser)} отвергла союз с {Label(e.Proposer)} — ответ неизбежен");
     }
 
     private void Log(EventKind kind, string message)
@@ -395,6 +406,7 @@ public partial class MainWindowViewModel : ViewModelBase
         StrikesInFlightCount = _engine.StrikesInFlight.Count;
         Destroyed = _engine.TotalCivilizationsDestroyed;
         Explosions = _engine.TotalTechExplosions;
+        AlliancesFormed = _engine.TotalAlliancesFormed;
         KnownContactsCount = snapshot?.TotalContacts
             ?? _engine.Civilizations.Where(c => c.IsAlive).Sum(c => c.KnownContactCount);
         HidingCount = _engine.Civilizations.Count(
@@ -432,6 +444,9 @@ public partial class MainWindowViewModel : ViewModelBase
         SelectedTech = civ.TechLevel.ToString("F1");
         SelectedAge = $"{Math.Max(0, Tick - civ.CreatedAtTick)} тиков";
         SelectedContactsCount = civ.KnownContactCount;
+        SelectedAllies = civ.AllyIds().Count == 0
+            ? "—"
+            : string.Join(", ", civ.AllyIds().Select(allyId => Label(_engine.Civilizations[allyId])));
 
         if (!civ.IsAlive)
         {
@@ -565,7 +580,34 @@ public partial class MainWindowViewModel : ViewModelBase
         var (knowledgeLines, selection) = BuildSelectionOverlay();
 
         return new GalaxyFrame(
-            galaxy.Width, galaxy.Height, emptyStars, civs, strikes, BuildEffects(), knowledgeLines, selection);
+            galaxy.Width, galaxy.Height, emptyStars, civs, strikes, BuildEffects(),
+            BuildAllianceLinks(), knowledgeLines, selection);
+    }
+
+    /// <summary>One golden thread per living allied pair (id-ordered, so each pair once).</summary>
+    private List<AllianceLink> BuildAllianceLinks()
+    {
+        var links = new List<AllianceLink>();
+        foreach (var civ in _engine.Civilizations)
+        {
+            if (!civ.IsAlive)
+                continue;
+
+            foreach (var allyId in civ.AllyIds())
+            {
+                if (allyId <= civ.Id)
+                    continue; // count each pair once
+                var ally = _engine.Civilizations[allyId];
+                if (!ally.IsAlive)
+                    continue;
+
+                links.Add(new AllianceLink(
+                    civ.Star.Position.X, civ.Star.Position.Y,
+                    ally.Star.Position.X, ally.Star.Position.Y));
+            }
+        }
+
+        return links;
     }
 
     /// <summary>Dot radius grows with tech level (log-compressed): growth IS visibility.</summary>

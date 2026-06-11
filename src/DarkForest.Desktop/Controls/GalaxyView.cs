@@ -52,6 +52,9 @@ public sealed class GalaxyView : Control
         new(new ImmutableSolidColorBrush(Color.FromArgb(0x80, 0xE8, 0x55, 0x4D)), 1,
             new ImmutableDashStyle(new[] { 5.0, 4.0 }, 0));
 
+    private static readonly ImmutablePen AllianceLinkPen =
+        new(new ImmutableSolidColorBrush(Color.FromArgb(0x4D, 0xF5, 0xB9, 0x42)), 1);
+
     private static readonly ImmutablePen NeutralLinePen =
         new(new ImmutableSolidColorBrush(Color.FromArgb(0x2E, 0x6C, 0xA0, 0xDC)), 1);
 
@@ -129,6 +132,10 @@ public sealed class GalaxyView : Control
 
         foreach (var effect in frame.Effects)
             DrawEffect(context, effect, Map(effect.X, effect.Y), effect.Radius * _scale);
+
+        // Golden threads between allies — under the dots, above the backdrop.
+        foreach (var link in frame.AllianceLinks)
+            context.DrawLine(AllianceLinkPen, Map(link.X1, link.Y1), Map(link.X2, link.Y2));
 
         foreach (var line in frame.KnowledgeLines)
             context.DrawLine(line.IsThreat ? ThreatLinePen : NeutralLinePen,

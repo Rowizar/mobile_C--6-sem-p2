@@ -86,6 +86,10 @@
                         <Rectangle Width="12" Height="2" Fill="#FF8D85" VerticalAlignment="Center"/>
                         <TextBlock Classes="dim" FontSize="11.5" Text="удар в полёте" VerticalAlignment="Center"/>
                     </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Rectangle Width="12" Height="1.5" Fill="#80F5B942" VerticalAlignment="Center"/>
+                        <TextBlock Classes="dim" FontSize="11.5" Text="союз" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </WrapPanel>
             </Grid>
 
@@ -223,7 +227,7 @@
                         <StackPanel Spacing="4">
                             <TextBlock Classes="cap" Text="СТАТИСТИКА"/>
 
-                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
                                 <TextBlock Grid.Row="0" Classes="dim" FontSize="12.5" Text="затаились" Margin="0,2"/>
                                 <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" FontSize="12.5"
                                            Text="{Binding HidingCount}" HorizontalAlignment="Right"/>
@@ -244,6 +248,10 @@
                                 <TextBlock Grid.Row="4" Grid.Column="1" Classes="mono" FontSize="12.5"
                                            Foreground="{DynamicResource BeaconBrush}"
                                            Text="{Binding Explosions}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="5" Classes="dim" FontSize="12.5" Text="союзов заключено" Margin="0,2"/>
+                                <TextBlock Grid.Row="5" Grid.Column="1" Classes="mono" FontSize="12.5"
+                                           Foreground="#86D9B0"
+                                           Text="{Binding AlliancesFormed}" HorizontalAlignment="Right"/>
                             </Grid>
 
                             <Border Height="1" Background="{DynamicResource CardBorderBrush}" Margin="0,8"/>
@@ -306,7 +314,7 @@
                                            Text="{Binding SelectedStatus}"/>
                             </StackPanel>
 
-                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
                                 <TextBlock Grid.Row="0" FontSize="12" Foreground="#76829C" Text="техуровень (истинный)" Margin="0,1"/>
                                 <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" FontSize="12" Foreground="#C8D2E4"
                                            Text="{Binding SelectedTech}" HorizontalAlignment="Right"/>
@@ -316,6 +324,9 @@
                                 <TextBlock Grid.Row="2" FontSize="12" Foreground="#76829C" Text="известно чужих" Margin="0,1"/>
                                 <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono" FontSize="12" Foreground="#C8D2E4"
                                            Text="{Binding SelectedContactsCount}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="3" FontSize="12" Foreground="#76829C" Text="союзники" Margin="0,1"/>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Classes="mono" FontSize="12" Foreground="#86D9B0"
+                                           Text="{Binding SelectedAllies}" HorizontalAlignment="Right" TextWrapping="Wrap"/>
                             </Grid>
 
                             <Border Height="1" Background="#1C2435" Margin="0,4"/>

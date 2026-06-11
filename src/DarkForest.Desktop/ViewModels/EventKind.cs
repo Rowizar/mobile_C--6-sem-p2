@@ -8,4 +8,5 @@ public enum EventKind
     Strike,
     Kill,
     Explosion,
+    Alliance,
 }
