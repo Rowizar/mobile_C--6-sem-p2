@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DarkForest.Core;
 using DarkForest.Desktop.Rendering;
+using DarkForest.Desktop.Settings;
 
 namespace DarkForest.Desktop.ViewModels;
 
@@ -23,8 +24,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private const int MaxLogEntries = 200;
 
     private readonly DispatcherTimer _timer;
-    private readonly StrategyPalette _palette = new();
+    private StrategyPalette _palette = new();
     private SimulationEngine _engine = null!;
+    private AppSettings _settings = new();
+    private bool _suppressRestart; // guards against an extra restart while applying settings
 
     [ObservableProperty] private int _seed = 42;
     [ObservableProperty] private SimulationMode _mode = SimulationMode.Classic;
@@ -41,12 +44,18 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private int _speedLevel = 3;
     [ObservableProperty] private GalaxyFrame? _currentFrame;
 
-    public MainWindowViewModel()
+    // Parameterless ctor for the XAML previewer; uses default settings.
+    public MainWindowViewModel() : this(new AppSettings())
     {
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(IntervalsMs[SpeedLevel - 1]) };
+    }
+
+    public MainWindowViewModel(AppSettings settings)
+    {
+        _timer = new DispatcherTimer();
         _timer.Tick += (_, _) => StepOnce();
 
-        StartNewRun(); // build an initial world so the window shows something immediately
+        ApplySettingsCore(settings, restart: false); // palette, default speed and mode
+        StartNewRun();                               // build the initial world
     }
 
     /// <summary>Available simulation modes for the mode selector.</summary>
@@ -109,7 +118,41 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnSpeedLevelChanged(int value) =>
         _timer.Interval = TimeSpan.FromMilliseconds(IntervalsMs[value - 1]);
 
-    partial void OnModeChanged(SimulationMode value) => StartNewRun();
+    partial void OnModeChanged(SimulationMode value)
+    {
+        if (!_suppressRestart)
+            StartNewRun();
+    }
+
+    // ---- Settings ----
+
+    /// <summary>The settings currently in effect (the dialog edits a copy of this).</summary>
+    public AppSettings Settings => _settings;
+
+    /// <summary>Apply settings chosen in the dialog: palette, default speed and mode, then restart.</summary>
+    public void ApplySettings(AppSettings settings) => ApplySettingsCore(settings, restart: true);
+
+    private void ApplySettingsCore(AppSettings settings, bool restart)
+    {
+        _suppressRestart = true; // setting Mode below must not restart on its own
+        _settings = settings;
+        _palette = new StrategyPalette(ParseColors(settings.StrategyColors));
+        SpeedLevel = Math.Clamp(settings.DefaultSpeedLevel, 1, IntervalsMs.Length);
+        Mode = settings.DefaultMode;
+        _suppressRestart = false;
+
+        if (restart)
+            StartNewRun();
+    }
+
+    private static IReadOnlyDictionary<string, Color> ParseColors(IReadOnlyDictionary<string, string> hex)
+    {
+        var colors = new Dictionary<string, Color>();
+        foreach (var (name, value) in hex)
+            if (Color.TryParse(value, out var color))
+                colors[name] = color;
+        return colors;
+    }
 
     // ---- Engine driving ----
 

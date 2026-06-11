@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DarkForest.Desktop.ViewModels"
+        x:Class="DarkForest.Desktop.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Width="380" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Title="Настройки">
+
+    <StackPanel Margin="20" Spacing="16">
+        <StackPanel Spacing="4">
+            <TextBlock Text="Тема"/>
+            <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" HorizontalAlignment="Stretch"/>
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+            <TextBlock Text="Скорость по умолчанию (1 — медленно, 6 — быстро)"/>
+            <ComboBox ItemsSource="{Binding Speeds}" SelectedItem="{Binding SpeedLevel}" HorizontalAlignment="Stretch"/>
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+            <TextBlock Text="Режим по умолчанию"/>
+            <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" HorizontalAlignment="Stretch"/>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
+            <Button Content="Отмена" Click="OnCancel"/>
+            <Button Content="Сохранить" Click="OnSave" Classes="accent"/>
+        </StackPanel>
+    </StackPanel>
+
+</Window>

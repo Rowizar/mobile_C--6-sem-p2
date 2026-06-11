@@ -1,9 +1,8 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Data.Core;
-using Avalonia.Data.Core.Plugins;
-using System.Linq;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
+using DarkForest.Desktop.Settings;
 using DarkForest.Desktop.ViewModels;
 using DarkForest.Desktop.Views;
 
@@ -20,12 +19,24 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            var settings = SettingsStore.Load();
+            ApplyTheme(settings.Theme);
+
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new MainWindowViewModel(),
+                DataContext = new MainWindowViewModel(settings),
             };
         }
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    /// <summary>Apply a theme choice to the whole application.</summary>
+    public static void ApplyTheme(AppTheme theme) =>
+        Current!.RequestedThemeVariant = theme switch
+        {
+            AppTheme.Light => ThemeVariant.Light,
+            AppTheme.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default, // follow the OS
+        };
 }

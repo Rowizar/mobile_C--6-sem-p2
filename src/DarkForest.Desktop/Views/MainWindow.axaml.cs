@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using DarkForest.Desktop.Settings;
 using DarkForest.Desktop.ViewModels;
 
 namespace DarkForest.Desktop.Views;
@@ -41,10 +42,24 @@ public partial class MainWindow : Window
             case Key.F1:
                 new HelpWindow().Show(this);
                 break;
+            case Key.OemComma when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                _ = OpenSettingsAsync(vm);
+                break;
             default:
                 return; // not a hotkey — leave it for normal handling
         }
 
         e.Handled = true;
+    }
+
+    private async Task OpenSettingsAsync(MainWindowViewModel vm)
+    {
+        var updated = await new SettingsWindow(vm.Settings).ShowDialog<AppSettings?>(this);
+        if (updated is null)
+            return; // cancelled
+
+        SettingsStore.Save(updated);
+        App.ApplyTheme(updated.Theme);
+        vm.ApplySettings(updated);
     }
 }
