@@ -34,6 +34,11 @@ public partial class MainWindowViewModel : ViewModelBase
     private const double ClickSelectRadius = 18;
     private const int SparkMaxPoints = 600;
 
+    // Dossier status colours (the dossier card is fixed console-dark, like the chronicle).
+    private static readonly IBrush BeaconStatusBrush = new SolidColorBrush(Color.FromRgb(0xF5, 0xB9, 0x42));
+    private static readonly IBrush HushStatusBrush = new SolidColorBrush(Color.FromRgb(0x8F, 0x9D, 0xBD));
+    private static readonly IBrush RuinStatusBrush = new SolidColorBrush(Color.FromRgb(0xE8, 0x55, 0x4D));
+
     private readonly DispatcherTimer _timer;
     private readonly List<FxRecord> _fx = new();
     private readonly List<List<int>> _sparkValues = new(); // one list per Stats row
@@ -88,6 +93,15 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private double _signalSpeed = 20;
     [ObservableProperty] private double _strikeSpeed = 50;
 
+    // ---- Dossier of the selected civilization ----
+    [ObservableProperty] private bool _hasSelection;
+    [ObservableProperty] private string _selectedName = "";
+    [ObservableProperty] private string _selectedStatus = "";
+    [ObservableProperty] private IBrush _selectedStatusBrush = Brushes.Gray;
+    [ObservableProperty] private string _selectedTech = "";
+    [ObservableProperty] private string _selectedAge = "";
+    [ObservableProperty] private int _selectedContactsCount;
+
     // Parameterless ctor for the XAML previewer; uses default settings.
     public MainWindowViewModel() : this(new AppSettings())
     {
@@ -110,6 +124,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Narrative events (newest first): contacts, strikes, kills, tech explosions.</summary>
     public ObservableCollection<EventEntry> EventLog { get; } = new();
+
+    /// <summary>What the selected civilization knows about the others — stale by Δ.</summary>
+    public ObservableCollection<ContactRow> SelectedContacts { get; } = new();
 
     public string PlayPauseLabel => IsRunning ? "⏸ Пауза" : "▶ Пуск";
 
@@ -182,10 +199,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedCivIdChanged(int? value)
     {
-        // Rebuild the frame so the selection ring and knowledge web (dis)appear
-        // immediately even while paused.
+        // Rebuild the frame and the dossier so the selection ring, knowledge web
+        // and card (dis)appear immediately even while paused.
         if (_engine is not null)
+        {
+            RefreshDossier();
             CurrentFrame = BuildFrame();
+        }
     }
 
     // ---- Selection ----
@@ -391,7 +411,52 @@ public partial class MainWindowViewModel : ViewModelBase
 
         TotalAlive = snapshot?.TotalAlive ?? total;
         RecordSparkPoint();
+        RefreshDossier();
         CurrentFrame = BuildFrame();
+    }
+
+    /// <summary>Project the selected civilization into the dossier card. The contact
+    /// list shows the PERCEIVED tech level and how stale it is (Δ in ticks) — the
+    /// observable embodiment of "you only ever see the other in the past".</summary>
+    private void RefreshDossier()
+    {
+        if (SelectedCivId is not { } id || id < 0 || id >= _engine.Civilizations.Count)
+        {
+            HasSelection = false;
+            SelectedContacts.Clear();
+            return;
+        }
+
+        var civ = _engine.Civilizations[id];
+        SelectedName = Label(civ);
+        SelectedTech = civ.TechLevel.ToString("F1");
+        SelectedAge = $"{Math.Max(0, Tick - civ.CreatedAtTick)} тиков";
+        SelectedContactsCount = civ.KnownContactCount;
+
+        if (!civ.IsAlive)
+        {
+            SelectedStatus = "уничтожена";
+            SelectedStatusBrush = RuinStatusBrush;
+        }
+        else if (civ.Posture == DevelopmentPosture.LayLow)
+        {
+            SelectedStatus = "затаилась";
+            SelectedStatusBrush = HushStatusBrush;
+        }
+        else
+        {
+            SelectedStatus = "развивается";
+            SelectedStatusBrush = BeaconStatusBrush;
+        }
+
+        SelectedContacts.Clear();
+        foreach (var contact in civ.KnownContacts())
+        {
+            var text = $"№{contact.SourceId} · видит ур. {contact.PerceivedTechLevel:F1} · Δ={contact.Delay} (t={contact.SourceStateTick})";
+            SelectedContacts.Add(new ContactRow(text, contact.PerceivedTechLevel >= _config.ThreatTechThreshold));
+        }
+
+        HasSelection = true;
     }
 
     /// <summary>Append one sparkline sample per strategy. When the history outgrows

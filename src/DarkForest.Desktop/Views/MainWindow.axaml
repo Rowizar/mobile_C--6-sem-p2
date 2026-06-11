@@ -292,6 +292,51 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- ==== Dossier card: fixed dark, appears on canvas click ==== -->
+                    <Border Classes="card" Background="#0C1220" BorderBrush="#1C2435"
+                            IsVisible="{Binding HasSelection}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="cap" Text="ДОСЬЕ ЦИВИЛИЗАЦИИ"/>
+
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <TextBlock FontWeight="Bold" FontSize="13.5" Foreground="#C8D2E4"
+                                           Text="{Binding SelectedName}"/>
+                                <TextBlock Classes="mono" FontSize="11.5" VerticalAlignment="Center"
+                                           Foreground="{Binding SelectedStatusBrush}"
+                                           Text="{Binding SelectedStatus}"/>
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                                <TextBlock Grid.Row="0" FontSize="12" Foreground="#76829C" Text="техуровень (истинный)" Margin="0,1"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" FontSize="12" Foreground="#C8D2E4"
+                                           Text="{Binding SelectedTech}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="1" FontSize="12" Foreground="#76829C" Text="возраст" Margin="0,1"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" FontSize="12" Foreground="#C8D2E4"
+                                           Text="{Binding SelectedAge}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="2" FontSize="12" Foreground="#76829C" Text="известно чужих" Margin="0,1"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono" FontSize="12" Foreground="#C8D2E4"
+                                           Text="{Binding SelectedContactsCount}" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Border Height="1" Background="#1C2435" Margin="0,4"/>
+                            <TextBlock FontSize="11" Foreground="#76829C"
+                                       Text="что она знает (данные устарели на Δ тиков):"/>
+                            <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding SelectedContacts}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ContactRow">
+                                            <TextBlock Classes="mono" FontSize="11" Margin="0,1"
+                                                       Foreground="{Binding Brush}" Text="{Binding Text}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Classes="mono" FontSize="11" Foreground="#4D5A74" Text="—  никого не знает"
+                                       IsVisible="{Binding !SelectedContacts.Count}"/>
+                            <TextBlock FontSize="11" Foreground="#4D5A74" Text="Esc — снять выделение"/>
+                        </StackPanel>
+                    </Border>
+
                 </StackPanel>
             </ScrollViewer>
         </Grid>
