@@ -21,13 +21,66 @@ public class StrategyTests
     // ---- Broadcaster ----
 
     [Fact]
-    public void Broadcaster_AlwaysDevelopsAndStaysSilent_EvenWhenThreatened()
+    public void Broadcaster_AlwaysDevelops_AndNeverStrikesFirst_EvenWhenThreatened()
     {
+        // A powerful stranger is detected: the optimist does not hide and does not
+        // shoot — it extends a hand (which is also why it never plays it safe).
         var decision = new BroadcasterStrategy().Decide(
             Self(), new[] { Contact(1, Now, perceivedTechLevel: 100) }, Context());
 
         decision.Posture.Should().Be(DevelopmentPosture.Develop);
+        decision.Action.Should().NotBeOfType<CivilizationAction.Strike>();
+    }
+
+    [Fact]
+    public void Broadcaster_DetectedStranger_ProposesAlliance()
+    {
+        var decision = new BroadcasterStrategy().Decide(
+            Self(), new[] { Contact(1, Now, perceivedTechLevel: 5) }, Context());
+
+        decision.Action.Should().BeOfType<CivilizationAction.ProposeAlliance>();
+        ((CivilizationAction.ProposeAlliance)decision.Action).Target.SourceId.Should().Be(1);
+    }
+
+    [Fact]
+    public void Broadcaster_DoesNotRepeatAProposal_OneAttemptPerPair()
+    {
+        var view = Self() with { ProposedAllianceIds = new[] { 1 } };
+
+        var decision = new BroadcasterStrategy().Decide(
+            view, new[] { Contact(1, Now, perceivedTechLevel: 5) }, Context());
+
         decision.Action.Should().BeOfType<CivilizationAction.StaySilent>();
+    }
+
+    [Fact]
+    public void Broadcaster_IncomingProposal_AgreesToIt()
+    {
+        var view = Self() with
+        {
+            IncomingAllianceProposals = new[] { Contact(2, Now, perceivedTechLevel: 1) },
+        };
+
+        var decision = new BroadcasterStrategy().Decide(view, Array.Empty<KnownContact>(), Context());
+
+        decision.Action.Should().BeOfType<CivilizationAction.AcceptAlliance>();
+        ((CivilizationAction.AcceptAlliance)decision.Action).ProposerId.Should().Be(2);
+    }
+
+    [Fact]
+    public void Broadcaster_GrievanceOutranksDiplomacy()
+    {
+        // Both a pending proposal and a confirmed aggressor: the answer comes first.
+        var view = Self() with
+        {
+            IncomingAllianceProposals = new[] { Contact(2, Now, perceivedTechLevel: 1) },
+            Grievances = new[] { new Grievance(Contact(3, Now, perceivedTechLevel: 5), Now) },
+        };
+
+        var decision = new BroadcasterStrategy().Decide(view, Array.Empty<KnownContact>(), Context());
+
+        decision.Action.Should().BeOfType<CivilizationAction.Strike>();
+        ((CivilizationAction.Strike)decision.Action).Target.SourceId.Should().Be(3);
     }
 
     // ---- Hider ----

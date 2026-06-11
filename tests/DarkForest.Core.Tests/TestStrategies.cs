@@ -32,6 +32,19 @@ internal sealed class StrikeFirstKnown : ICivilizationStrategy
             : CivilizationDecision.Silent(DevelopmentPosture.Develop);
 }
 
+// Proposes an alliance to the first known contact on tick 0, then goes quiet.
+// Always lays low, so the receiver can only ever learn about it from the
+// proposal itself — isolates "the proposal reveals the proposer".
+internal sealed class ProposeOnceAtTickZero : ICivilizationStrategy
+{
+    public string Name => "ProposeOnce";
+
+    public CivilizationDecision Decide(CivilizationView self, IReadOnlyList<KnownContact> known, SimulationContext context) =>
+        context.CurrentTick == 0 && known.Count > 0
+            ? new CivilizationDecision(new CivilizationAction.ProposeAlliance(known[0]), DevelopmentPosture.LayLow)
+            : CivilizationDecision.Silent(DevelopmentPosture.LayLow);
+}
+
 // Fires exactly one strike (on tick 0) and then goes quiet — lets retaliation
 // tests count answers against a known number of offences without strategy state.
 // Always lays low: a sniper in the dark, so attribution (not detection) is the

@@ -1,13 +1,11 @@
 namespace DarkForest.Core;
 
 /// <summary>
-/// The naive optimist (an analogue of METI): always develops at full emission and
-/// never hides, regardless of what it detects. It is the control case — the
-/// civilization that bets the forest is friendly.
-///
-/// The bet is not pacifism, though: the Broadcaster answers confirmed aggression.
-/// Like the Hunter's chain of suspicion, this doctrine is commented step by step —
-/// it is read aloud at the defence.
+/// The naive optimist (an analogue of METI): always develops at full emission,
+/// never hides, and bets the forest is friendly — it courts every stranger it
+/// detects with an alliance proposal. The bet is not pacifism, though: confirmed
+/// aggression gets answered. Like the Hunter's chain of suspicion, this doctrine
+/// is commented step by step — it is read aloud at the defence.
 /// </summary>
 public sealed class BroadcasterStrategy : ICivilizationStrategy
 {
@@ -18,18 +16,14 @@ public sealed class BroadcasterStrategy : ICivilizationStrategy
         IReadOnlyList<KnownContact> known,
         SimulationContext context)
     {
-        // --- The retaliation doctrine ---
-        //
-        // (1) Never strike first. Detecting someone is a suspicion, not a crime;
-        //     answering suspicion with violence is the Hunter's logic, and the
-        //     Broadcaster's whole identity is refusing it.
-        // (2) A grievance is different. A strike we survived betrayed its origin —
-        //     the trajectory points home. That the neighbour is hostile is no
-        //     longer unverifiable (thesis #2 does not apply): it is a proven fact.
-        // (3) Therefore: answer exactly the aggression we can prove. We strike the
-        //     most recently confirmed aggressor (freshest information first, ties
-        //     broken by id for determinism). The engine consumes the grievance as
-        //     the counter-strike launches — one answer per offence, not a vendetta.
+        // --- The optimist's doctrine, in priority order ---
+
+        // (1) Answer proven aggression first. A strike we (or an ally) survived,
+        //     or a refusal that followed our own proposal, is not a suspicion —
+        //     attribution made it a fact, so answering it does not enter the
+        //     chain of suspicion, it closes one. Freshest grievance first, ties
+        //     by id; the engine consumes it as the counter-strike launches —
+        //     one answer per offence, not a vendetta.
         var grievance = self.Grievances
             .OrderByDescending(g => g.LearnedAtTick)
             .ThenBy(g => g.Aggressor.SourceId)
@@ -39,8 +33,34 @@ public sealed class BroadcasterStrategy : ICivilizationStrategy
             return new CivilizationDecision(
                 new CivilizationAction.Strike(grievance.Aggressor), DevelopmentPosture.Develop);
 
-        // No proven aggressor — keep shining. Whether that bet survives is exactly
-        // what the sensitivity sweep measures.
+        // (2) Say yes to whoever asks. An incoming proposal is the one message
+        //     this strategy hoped the universe would send; it agrees to the first
+        //     proposer by id (deterministic). Whether the deal actually closes is
+        //     the engine's conclusion roll — willingness is not a guarantee.
+        var incoming = self.IncomingAllianceProposals.FirstOrDefault();
+        if (incoming is not null)
+            return new CivilizationDecision(
+                new CivilizationAction.AcceptAlliance(incoming.SourceId), DevelopmentPosture.Develop);
+
+        // (3) Court the strangers. Every detected civilization is a potential
+        //     friend — the Broadcaster cannot read strategies (thesis #2), so it
+        //     extends its hand blindly, nearest first (ties by id). One attempt
+        //     per pair: a proposal maximally exposes us, and repeating a failed
+        //     one would only repeat the exposure.
+        var candidate = known
+            .Where(contact => contact.SourceId != self.Id
+                && !self.AllyIds.Contains(contact.SourceId)
+                && !self.ProposedAllianceIds.Contains(contact.SourceId))
+            .OrderBy(contact => self.Position.DistanceTo(contact.Position))
+            .ThenBy(contact => contact.SourceId)
+            .FirstOrDefault();
+
+        if (candidate is not null)
+            return new CivilizationDecision(
+                new CivilizationAction.ProposeAlliance(candidate), DevelopmentPosture.Develop);
+
+        // (4) Nobody to answer, court or befriend — keep shining. Whether that
+        //     bet survives is exactly what the sensitivity sweep measures.
         return CivilizationDecision.Silent(DevelopmentPosture.Develop);
     }
 }

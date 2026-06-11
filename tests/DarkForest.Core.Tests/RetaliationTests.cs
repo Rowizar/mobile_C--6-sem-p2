@@ -91,7 +91,8 @@ public class RetaliationTests
             new[] { new KnownContact(1, Now, Now, PerceivedTechLevel: 100, new Position(5, 5)) },
             new SimulationContext(Now, SimulationMode.Classic, 0));
 
-        decision.Action.Should().BeOfType<CivilizationAction.StaySilent>();
+        // It courts the stranger instead of shooting it — anything but a strike.
+        decision.Action.Should().NotBeOfType<CivilizationAction.Strike>();
     }
 
     // ---- Attribution and consumption (engine level) ----

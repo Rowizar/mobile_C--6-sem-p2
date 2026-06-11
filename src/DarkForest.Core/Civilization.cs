@@ -24,6 +24,12 @@ public sealed class Civilization
     // is already deterministic (the engine writes in fixed phase order).
     private readonly List<Grievance> _grievances = new();
 
+    // Alliance state. Sets are storage only — every read goes through an
+    // id-ordered projection, never raw iteration (the determinism rule).
+    private readonly HashSet<int> _allies = new();
+    private readonly HashSet<int> _allianceProposalsMade = new(); // pair lock: one attempt per pair, ever
+    private readonly List<KnownContact> _pendingAllianceProposals = new(); // received, awaiting a decision
+
     public Civilization(int id, Star star, ICivilizationStrategy strategy, double initialTechLevel, int createdAtTick)
     {
         Id = id;
@@ -100,6 +106,39 @@ public sealed class Civilization
     /// </summary>
     public void RemoveGrievancesAgainst(int aggressorId) =>
         _grievances.RemoveAll(g => g.Aggressor.SourceId == aggressorId);
+
+    // ---- Alliances ----
+
+    /// <summary>Ids of allied civilizations, ordered for deterministic traversal.</summary>
+    public IReadOnlyList<int> AllyIds() => _allies.OrderBy(id => id).ToList();
+
+    public bool IsAlliedWith(int civId) => _allies.Contains(civId);
+
+    /// <summary>Bind both ways is the engine's job; this binds one side.</summary>
+    public void AddAlly(int civId) => _allies.Add(civId);
+
+    /// <summary>True if an alliance was ever proposed to this civilization (or the
+    /// pair was locked by a refusal) — one attempt per pair, no spam, no retries.</summary>
+    public bool HasProposedAllianceTo(int civId) => _allianceProposalsMade.Contains(civId);
+
+    public void MarkAllianceProposed(int civId) => _allianceProposalsMade.Add(civId);
+
+    /// <summary>Pair-lock targets in deterministic order (for the strategy's view).</summary>
+    public IReadOnlyList<int> ProposedAllianceIds() => _allianceProposalsMade.OrderBy(id => id).ToList();
+
+    /// <summary>A proposal arrived: keep it until the strategy decides on it.</summary>
+    public void ReceiveAllianceProposal(KnownContact proposer)
+    {
+        _pendingAllianceProposals.RemoveAll(p => p.SourceId == proposer.SourceId);
+        _pendingAllianceProposals.Add(proposer);
+    }
+
+    /// <summary>Received proposals awaiting a decision, ordered by proposer id.</summary>
+    public IReadOnlyList<KnownContact> PendingAllianceProposals() =>
+        _pendingAllianceProposals.OrderBy(p => p.SourceId).ToList();
+
+    public void RemovePendingAllianceProposal(int proposerId) =>
+        _pendingAllianceProposals.RemoveAll(p => p.SourceId == proposerId);
 
     private double HistoryValue(List<double> history, int tick)
     {

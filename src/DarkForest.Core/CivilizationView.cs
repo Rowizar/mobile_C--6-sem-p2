@@ -23,4 +23,16 @@ public sealed record CivilizationView(
     /// home. The retaliation doctrine (Broadcaster) strikes only from here.
     /// </summary>
     public IReadOnlyList<Grievance> Grievances { get; init; } = Array.Empty<Grievance>();
+
+    /// <summary>Ids of current allies, ordered. Allies boost growth and answer
+    /// aggression against each other (news still travels at signal speed).</summary>
+    public IReadOnlyList<int> AllyIds { get; init; } = Array.Empty<int>();
+
+    /// <summary>Alliance proposals that have arrived and await a decision, ordered
+    /// by proposer id. Each contact is the proposer as revealed by its message.</summary>
+    public IReadOnlyList<KnownContact> IncomingAllianceProposals { get; init; } = Array.Empty<KnownContact>();
+
+    /// <summary>Civilizations this one already proposed to (or pairs locked by a
+    /// refusal) — one attempt per pair, so strategies must not retry these.</summary>
+    public IReadOnlyList<int> ProposedAllianceIds { get; init; } = Array.Empty<int>();
 }

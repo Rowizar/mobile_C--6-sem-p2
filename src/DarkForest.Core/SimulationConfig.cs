@@ -53,6 +53,23 @@ public sealed record SimulationConfig
     /// </summary>
     public double DetectionSensitivity { get; init; } = 1000;
 
+    // ---- Alliances ----
+    /// <summary>
+    /// Cap on the chance that a willing receiver concludes a proposed alliance.
+    /// The actual chance is this times the closeness of tech levels
+    /// (<c>min/max</c> of the receiver's true level vs the proposer's level as
+    /// carried by the proposal): equals ally almost surely, a tenfold gap almost
+    /// never. Zero disables alliances entirely.
+    /// </summary>
+    public double AllianceBaseChance { get; init; } = 0.9;
+
+    /// <summary>
+    /// Extra growth per living ally while developing: rate × (1 + bonus × allies).
+    /// Knowledge exchange makes allies grow faster — and therefore LOUDER, so the
+    /// alliance buys strength at the price of visibility (thesis #3 still binds).
+    /// </summary>
+    public double AllianceGrowthBonus { get; init; } = 0.5;
+
     // ---- Combat ----
     public double StrikePower { get; init; } = 200;
 

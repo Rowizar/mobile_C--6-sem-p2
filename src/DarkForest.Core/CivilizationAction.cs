@@ -27,4 +27,19 @@ public abstract record CivilizationAction
     /// its exact (non-stale) star position.
     /// </summary>
     public sealed record Strike(KnownContact Target) : CivilizationAction;
+
+    /// <summary>
+    /// Send an alliance proposal to a known contact. The proposal travels at
+    /// signal speed and REVEALS the proposer to the receiver — position and tech
+    /// level ride along. Maximum trust, maximum risk: the sender cannot know who
+    /// (or what) is listening at the other end (thesis #2).
+    /// </summary>
+    public sealed record ProposeAlliance(KnownContact Target) : CivilizationAction;
+
+    /// <summary>
+    /// Agree to a received alliance proposal. Willingness is not a deal: the
+    /// engine still rolls the conclusion chance (tech-closeness based), and a
+    /// failed negotiation turns the proposer into a confirmed liability.
+    /// </summary>
+    public sealed record AcceptAlliance(int ProposerId) : CivilizationAction;
 }
