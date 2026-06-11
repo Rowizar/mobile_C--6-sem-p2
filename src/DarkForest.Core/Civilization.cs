@@ -20,6 +20,10 @@ public sealed class Civilization
     // iterate it during a step without first ordering by id (see KnownContacts).
     private readonly Dictionary<int, KnownContact> _knownContacts = new();
 
+    // Confirmed aggressions awaiting an answer (see Grievance). Insertion order
+    // is already deterministic (the engine writes in fixed phase order).
+    private readonly List<Grievance> _grievances = new();
+
     public Civilization(int id, Star star, ICivilizationStrategy strategy, double initialTechLevel, int createdAtTick)
     {
         Id = id;
@@ -80,6 +84,22 @@ public sealed class Civilization
 
     /// <summary>How many distinct sources this civilization currently knows about (cheap, for snapshots).</summary>
     public int KnownContactCount => _knownContacts.Count;
+
+    /// <summary>Record a confirmed aggression this civilization may answer.</summary>
+    public void AddGrievance(Grievance grievance) => _grievances.Add(grievance);
+
+    /// <summary>Grievances in deterministic order: newest first, ties by aggressor id.</summary>
+    public IReadOnlyList<Grievance> Grievances() => _grievances
+        .OrderByDescending(g => g.LearnedAtTick)
+        .ThenBy(g => g.Aggressor.SourceId)
+        .ToList();
+
+    /// <summary>
+    /// Consume every grievance against an aggressor — one answer settles the
+    /// score, however many hits it took (called when the counter-strike launches).
+    /// </summary>
+    public void RemoveGrievancesAgainst(int aggressorId) =>
+        _grievances.RemoveAll(g => g.Aggressor.SourceId == aggressorId);
 
     private double HistoryValue(List<double> history, int tick)
     {

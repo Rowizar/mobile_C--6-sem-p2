@@ -16,4 +16,11 @@ public sealed record CivilizationView(
 {
     /// <summary>Shorthand for the civilization's own (exact) position.</summary>
     public Position Position => Star.Position;
+
+    /// <summary>
+    /// Confirmed aggressions awaiting an answer (newest first). Unlike contacts,
+    /// these are facts, not suspicions: a survived strike's trajectory points
+    /// home. The retaliation doctrine (Broadcaster) strikes only from here.
+    /// </summary>
+    public IReadOnlyList<Grievance> Grievances { get; init; } = Array.Empty<Grievance>();
 }

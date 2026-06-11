@@ -31,3 +31,17 @@ internal sealed class StrikeFirstKnown : ICivilizationStrategy
             ? new CivilizationDecision(new CivilizationAction.Strike(known[0]), DevelopmentPosture.Develop)
             : CivilizationDecision.Silent(DevelopmentPosture.Develop);
 }
+
+// Fires exactly one strike (on tick 0) and then goes quiet — lets retaliation
+// tests count answers against a known number of offences without strategy state.
+// Always lays low: a sniper in the dark, so attribution (not detection) is the
+// only way its victim can ever learn who shot.
+internal sealed class StrikeOnceAtTickZero : ICivilizationStrategy
+{
+    public string Name => "StrikeOnce";
+
+    public CivilizationDecision Decide(CivilizationView self, IReadOnlyList<KnownContact> known, SimulationContext context) =>
+        context.CurrentTick == 0 && known.Count > 0
+            ? new CivilizationDecision(new CivilizationAction.Strike(known[0]), DevelopmentPosture.LayLow)
+            : CivilizationDecision.Silent(DevelopmentPosture.LayLow);
+}

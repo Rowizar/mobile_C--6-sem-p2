@@ -213,7 +213,10 @@ public sealed class SimulationEngine
             // colonize). When an Expander is added this is where its empty-neighbour
             // list would be computed; the contract already carries it.
             var view = new CivilizationView(
-                civ.Id, civ.Star, civ.TechLevel, civ.Posture, Array.Empty<Star>());
+                civ.Id, civ.Star, civ.TechLevel, civ.Posture, Array.Empty<Star>())
+            {
+                Grievances = civ.Grievances(),
+            };
 
             decisions.Add((civ, civ.Strategy.Decide(view, civ.KnownContacts(), context)));
         }
@@ -232,6 +235,9 @@ public sealed class SimulationEngine
             {
                 case CivilizationAction.Strike strike:
                     LaunchStrike(civ, strike.Target);
+                    // One answer settles the score: launching at an aggressor consumes
+                    // every grievance against it (a no-op for Hunter-style strikes).
+                    civ.RemoveGrievancesAgainst(strike.Target.SourceId);
                     break;
                 case CivilizationAction.Colonize colonize:
                     Colonize(civ, colonize.Target);
@@ -305,6 +311,22 @@ public sealed class SimulationEngine
                 _civilizationsDestroyed++;
                 CivilizationDestroyed?.Invoke(
                     this, new CivilizationDestroyedEventArgs(occupant, _civilizations[strike.AggressorId]));
+            }
+            else
+            {
+                // Attribution: a strike that fails to kill betrays its origin — the
+                // trajectory points back at the launch star. The survivor gains an
+                // exact contact (tech as of launch, still Δ-stale: the flight took
+                // time) and a grievance licensing one counter-strike.
+                var aggressor = _civilizations[strike.AggressorId];
+                var aggressorContact = new KnownContact(
+                    SourceId: strike.AggressorId,
+                    ObservedAtTick: CurrentTick,
+                    SourceStateTick: strike.LaunchedAtTick,
+                    PerceivedTechLevel: aggressor.TechLevelAt(strike.LaunchedAtTick),
+                    Position: strike.Origin);
+                occupant.RecordContact(aggressorContact);
+                occupant.AddGrievance(new Grievance(aggressorContact, CurrentTick));
             }
 
             StrikeArrived?.Invoke(this, new StrikeArrivedEventArgs(strike, occupant, destroyed));
