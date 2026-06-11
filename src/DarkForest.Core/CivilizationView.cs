@@ -17,6 +17,10 @@ public sealed record CivilizationView(
     /// <summary>Shorthand for the civilization's own (exact) position.</summary>
     public Position Position => Star.Position;
 
+    /// <summary>Own seeded character trait in [0..1) — the strategy's personal
+    /// dice (strategies hold no Random of their own). See <see cref="Civilization.Personality"/>.</summary>
+    public double Personality { get; init; } = 0.5;
+
     /// <summary>
     /// Confirmed aggressions awaiting an answer (newest first). Unlike contacts,
     /// these are facts, not suspicions: a survived strike's trajectory points

@@ -80,6 +80,17 @@ public sealed record SimulationConfig
     /// <summary>Minimum perceived tech level for a contact to count as a threat. See <see cref="SimulationContext"/>.</summary>
     public double ThreatTechThreshold { get; init; }
 
+    /// <summary>
+    /// How long a Hider keeps hiding after it LAST OBSERVED a threat, in ticks.
+    /// Each civilization gets a personal span between min and max from its seeded
+    /// personality: fear fades, and a threat unseen this long is bet to be gone —
+    /// a bet on stale knowledge, which is the whole point (thesis #1).
+    /// </summary>
+    public int HiderFearMemoryMinTicks { get; init; } = 60;
+
+    /// <summary>Upper bound of the Hider fear memory span. See <see cref="HiderFearMemoryMinTicks"/>.</summary>
+    public int HiderFearMemoryMaxTicks { get; init; } = 100;
+
     /// <summary>Radius within which an empty star counts as a colonizable neighbour.</summary>
     public double ColonizationRadius { get; init; } = 150;
 

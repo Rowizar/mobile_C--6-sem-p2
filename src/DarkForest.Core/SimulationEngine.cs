@@ -293,7 +293,11 @@ public sealed class SimulationEngine
     // ---- Phase 4: poll strategies (pure decisions over stale knowledge) ----
     private List<(Civilization Civ, CivilizationDecision Decision)> PollStrategies()
     {
-        var context = new SimulationContext(CurrentTick, _config.Mode, _config.ThreatTechThreshold);
+        var context = new SimulationContext(CurrentTick, _config.Mode, _config.ThreatTechThreshold)
+        {
+            HiderFearMemoryMinTicks = _config.HiderFearMemoryMinTicks,
+            HiderFearMemoryMaxTicks = _config.HiderFearMemoryMaxTicks,
+        };
         var decisions = new List<(Civilization, CivilizationDecision)>();
         foreach (var civ in _civilizations)
         {
@@ -306,6 +310,7 @@ public sealed class SimulationEngine
             var view = new CivilizationView(
                 civ.Id, civ.Star, civ.TechLevel, civ.Posture, Array.Empty<Star>())
             {
+                Personality = civ.Personality,
                 Grievances = civ.Grievances(),
                 AllyIds = civ.AllyIds(),
                 IncomingAllianceProposals = civ.PendingAllianceProposals(),
@@ -446,7 +451,8 @@ public sealed class SimulationEngine
             star: target,
             strategy: colonizer.Strategy,
             initialTechLevel: _config.InitialTechLevel,
-            createdAtTick: CurrentTick + 1);
+            createdAtTick: CurrentTick + 1,
+            personality: _random.NextDouble());
 
         _civilizations.Add(colony);
         _occupantByStar[target.Id] = colony;

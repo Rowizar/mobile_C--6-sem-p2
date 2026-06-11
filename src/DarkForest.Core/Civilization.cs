@@ -30,13 +30,20 @@ public sealed class Civilization
     private readonly HashSet<int> _allianceProposalsMade = new(); // pair lock: one attempt per pair, ever
     private readonly List<KnownContact> _pendingAllianceProposals = new(); // received, awaiting a decision
 
-    public Civilization(int id, Star star, ICivilizationStrategy strategy, double initialTechLevel, int createdAtTick)
+    public Civilization(
+        int id,
+        Star star,
+        ICivilizationStrategy strategy,
+        double initialTechLevel,
+        int createdAtTick,
+        double personality = 0.5)
     {
         Id = id;
         Star = star;
         Strategy = strategy;
         TechLevel = initialTechLevel;
         CreatedAtTick = createdAtTick;
+        Personality = personality;
         Posture = DevelopmentPosture.Develop; // default stance until the first decision
         IsAlive = true;
     }
@@ -50,6 +57,14 @@ public sealed class Civilization
 
     /// <summary>The tick this civilization came into being (0 for starters, later for colonies).</summary>
     public int CreatedAtTick { get; }
+
+    /// <summary>
+    /// Seeded character trait in [0..1), assigned at birth (one engine draw, id
+    /// order — deterministic). Strategies use it as their personal dice: e.g. the
+    /// Hider's fear memory stretches with it (0 = bold, 1 = most cautious).
+    /// Strategies themselves own no Random, so variety must arrive as data.
+    /// </summary>
+    public double Personality { get; }
 
     /// <summary>Current technological level. Drives emission and defence.</summary>
     public double TechLevel { get; set; }

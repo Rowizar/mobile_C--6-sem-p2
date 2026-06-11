@@ -11,6 +11,11 @@ public sealed record SimulationContext(
     SimulationMode Mode,
     double ThreatTechThreshold)
 {
+    /// <summary>Bounds of the Hider's personal fear memory span (see config).</summary>
+    public int HiderFearMemoryMinTicks { get; init; } = 60;
+
+    public int HiderFearMemoryMaxTicks { get; init; } = 100;
+
     /// <summary>
     /// A detected other counts as a meaningful threat once its perceived tech
     /// level reaches this. Both Hider (whether to lay low) and Hunter (whether to

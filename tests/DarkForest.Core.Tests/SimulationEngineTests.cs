@@ -217,6 +217,32 @@ public class SimulationEngineTests
     }
 
     [Fact]
+    public void Hider_WhoseThreatWentDark_ComesOutAfterItsFearMemory()
+    {
+        // The neighbour shines for exactly one tick (its first), then lays low and
+        // disappears from view. The Hider hides on sighting it, waits out its
+        // personal fear memory (personality 0.5 → 60 + 0.5·40 = 80 ticks since the
+        // tick-0 sighting) and resumes development from tick 82: one decision tick
+        // plus the posture taking effect the tick after.
+        var cfg = Cfg() with
+        {
+            SignalSpeed = 1000,         // Δ = 0
+            DetectionSensitivity = 500, // sees emission 100 at distance 100, not 10
+            InitialTechLevel = 100,
+            GrowthRate = 1,
+            Ticks = 200,
+        };
+        var (galaxy, civs) = World(cfg, (new HiderStrategy(), 0, 0), (new AlwaysLayLow(), 100, 0));
+
+        var engine = new SimulationEngine(cfg, galaxy, civs, new Random(1));
+        engine.Run();
+
+        // Grew on tick 0 (default posture), froze for ticks 1..81, grew 82..199.
+        civs[0].Posture.Should().Be(DevelopmentPosture.Develop);
+        civs[0].TechLevel.Should().BeApproximately(100 + 1 + 118, 1e-9);
+    }
+
+    [Fact]
     public void Events_AreRaised_DuringARunWithCombat()
     {
         var cfg = Cfg() with

@@ -105,13 +105,41 @@ public class StrategyTests
     }
 
     [Fact]
-    public void Hider_StillLaysLowForAStaleThreat_BecauseItNeverForgets()
+    public void Hider_StillLaysLowForAStaleThreat_WithinItsFearMemory()
     {
-        // Contact observed long ago (not this tick) still keeps the Hider hidden.
+        // Contact observed 8 ticks ago — far inside any fear-memory span (60..100),
+        // so the Hider stays hidden even though the threat is no longer visible.
         var decision = new HiderStrategy().Decide(
             Self(), new[] { Contact(1, observedAtTick: 2, perceivedTechLevel: 5) }, Context(tick: Now));
 
         decision.Posture.Should().Be(DevelopmentPosture.LayLow);
+    }
+
+    [Fact]
+    public void Hider_ThreatUnseenBeyondFearMemory_ComesOut()
+    {
+        // The threat was last observed 198 ticks ago — longer than even the most
+        // cautious memory span. The Hider bets the threat is gone and develops.
+        var decision = new HiderStrategy().Decide(
+            Self(), new[] { Contact(1, observedAtTick: 2, perceivedTechLevel: 5) }, Context(tick: 200));
+
+        decision.Posture.Should().Be(DevelopmentPosture.Develop);
+        decision.Action.Should().BeOfType<CivilizationAction.StaySilent>(); // still never strikes
+    }
+
+    [Fact]
+    public void Hider_FearMemoryStretchesWithPersonality()
+    {
+        // 70 ticks since the threat was seen: the bold (memory 60) come out,
+        // the cautious (memory 100) keep hiding — same world, different nerve.
+        var contacts = new[] { Contact(1, observedAtTick: 0, perceivedTechLevel: 5) };
+        var context = Context(tick: 70);
+
+        var bold = new HiderStrategy().Decide(Self() with { Personality = 0 }, contacts, context);
+        var cautious = new HiderStrategy().Decide(Self() with { Personality = 1 }, contacts, context);
+
+        bold.Posture.Should().Be(DevelopmentPosture.Develop);
+        cautious.Posture.Should().Be(DevelopmentPosture.LayLow);
     }
 
     [Fact]

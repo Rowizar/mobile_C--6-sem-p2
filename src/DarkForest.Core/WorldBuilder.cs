@@ -36,7 +36,8 @@ public static class WorldBuilder
                     star: star,
                     strategy: allocation.Strategy,
                     initialTechLevel: config.InitialTechLevel,
-                    createdAtTick: 0));
+                    createdAtTick: 0,
+                    personality: random.NextDouble())); // one seeded draw per civ, id order
             }
         }
 
