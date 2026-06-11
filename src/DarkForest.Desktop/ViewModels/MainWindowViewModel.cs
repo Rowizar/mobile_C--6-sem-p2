@@ -1,6 +1,226 @@
-﻿namespace DarkForest.Desktop.ViewModels;
+using System.Collections.ObjectModel;
+using Avalonia.Media;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DarkForest.Core;
+using DarkForest.Desktop.Rendering;
 
+namespace DarkForest.Desktop.ViewModels;
+
+/// <summary>
+/// Drives the simulation for the GUI: owns a <see cref="SimulationEngine"/>, steps it
+/// on a UI timer, and projects each tick into observable state — a galaxy frame to
+/// draw, live counts per strategy and running totals. All mutation happens on the UI
+/// thread via the dispatcher timer, so no locking is needed.
+/// </summary>
 public partial class MainWindowViewModel : ViewModelBase
 {
-    public string Greeting { get; } = "Welcome to Avalonia!";
+    // Timer interval per speed level (level 1..6 → slow..fast).
+    private static readonly int[] IntervalsMs = { 800, 400, 200, 100, 50, 25 };
+    private const int StartingStars = 200;
+    private const int MaxTicks = 3000;
+
+    private readonly DispatcherTimer _timer;
+    private readonly StrategyPalette _palette = new();
+    private SimulationEngine _engine = null!;
+
+    [ObservableProperty] private int _seed = 42;
+    [ObservableProperty] private SimulationMode _mode = SimulationMode.Classic;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayPauseLabel))]
+    private bool _isRunning;
+
+    [ObservableProperty] private int _tick;
+    [ObservableProperty] private int _totalAlive;
+    [ObservableProperty] private int _strikesLaunched;
+    [ObservableProperty] private int _destroyed;
+    [ObservableProperty] private int _explosions;
+    [ObservableProperty] private int _speedLevel = 3;
+    [ObservableProperty] private GalaxyFrame? _currentFrame;
+
+    public MainWindowViewModel()
+    {
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(IntervalsMs[SpeedLevel - 1]) };
+        _timer.Tick += (_, _) => StepOnce();
+
+        StartNewRun(); // build an initial world so the window shows something immediately
+    }
+
+    /// <summary>Available simulation modes for the mode selector.</summary>
+    public Array Modes { get; } = Enum.GetValues(typeof(SimulationMode));
+
+    /// <summary>Live per-strategy survivor counts shown in the side panel and legend.</summary>
+    public ObservableCollection<StrategyStat> Stats { get; } = new();
+
+    public string PlayPauseLabel => IsRunning ? "Pause (Space)" : "Play (Space)";
+
+    // ---- Commands ----
+
+    [RelayCommand]
+    private void PlayPause()
+    {
+        if (IsRunning)
+            Pause();
+        else
+            Play();
+    }
+
+    [RelayCommand]
+    private void StepOne()
+    {
+        Pause();
+        StepOnce();
+    }
+
+    /// <summary>Restart the run with the same parameters — same seed reproduces it exactly.</summary>
+    [RelayCommand]
+    private void Restart() => StartNewRun();
+
+    /// <summary>Generate a different galaxy by advancing the seed.</summary>
+    [RelayCommand]
+    private void NewGalaxy()
+    {
+        Seed += 1;
+        StartNewRun();
+    }
+
+    [RelayCommand]
+    private void Faster()
+    {
+        if (SpeedLevel < IntervalsMs.Length)
+            SpeedLevel++;
+    }
+
+    [RelayCommand]
+    private void Slower()
+    {
+        if (SpeedLevel > 1)
+            SpeedLevel--;
+    }
+
+    // ---- Generated change hooks ----
+
+    partial void OnSpeedLevelChanged(int value) =>
+        _timer.Interval = TimeSpan.FromMilliseconds(IntervalsMs[value - 1]);
+
+    partial void OnModeChanged(SimulationMode value) => StartNewRun();
+
+    // ---- Engine driving ----
+
+    private void Play()
+    {
+        if (_engine.CurrentTick >= MaxTicks)
+            return; // nothing left to run
+
+        _timer.Start();
+        IsRunning = true;
+    }
+
+    private void Pause()
+    {
+        _timer.Stop();
+        IsRunning = false;
+    }
+
+    private void StartNewRun()
+    {
+        Pause();
+        _engine = new SimulationEngine(BuildConfig());
+
+        Stats.Clear();
+        foreach (var name in _engine.Civilizations.Select(c => c.Strategy.Name).Distinct().OrderBy(n => n))
+            Stats.Add(new StrategyStat(name, _palette.ColorFor(name)));
+
+        Refresh(snapshot: null);
+    }
+
+    private void StepOnce()
+    {
+        if (_engine.CurrentTick >= MaxTicks)
+        {
+            Pause();
+            return;
+        }
+
+        var snapshot = _engine.Step();
+        Refresh(snapshot);
+
+        if (_engine.CurrentTick >= MaxTicks)
+            Pause();
+    }
+
+    private void Refresh(SimulationSnapshot? snapshot)
+    {
+        Tick = _engine.CurrentTick;
+        StrikesLaunched = _engine.TotalStrikesLaunched;
+        Destroyed = _engine.TotalCivilizationsDestroyed;
+        Explosions = _engine.TotalTechExplosions;
+
+        var total = 0;
+        foreach (var stat in Stats)
+        {
+            stat.Alive = snapshot is null
+                ? _engine.Civilizations.Count(c => c.IsAlive && c.Strategy.Name == stat.Name)
+                : snapshot.AliveByStrategy.GetValueOrDefault(stat.Name, 0);
+            total += stat.Alive;
+        }
+
+        TotalAlive = snapshot?.TotalAlive ?? total;
+        CurrentFrame = BuildFrame();
+    }
+
+    private SimulationConfig BuildConfig() => new()
+    {
+        Seed = Seed,
+        StarCount = StartingStars,
+        Ticks = MaxTicks,
+        Mode = Mode,
+        StartingStrategies = new[]
+        {
+            new StrategyAllocation(StrategyCatalog.Create("hider"), 8),
+            new StrategyAllocation(StrategyCatalog.Create("hunter"), 5),
+            new StrategyAllocation(StrategyCatalog.Create("broadcaster"), 8),
+        },
+    };
+
+    private GalaxyFrame BuildFrame()
+    {
+        var galaxy = _engine.Galaxy;
+
+        // Which living civilization sits on each star (empty stars stay null).
+        var occupant = new Civilization?[galaxy.Count];
+        foreach (var civ in _engine.Civilizations)
+            if (civ.IsAlive)
+                occupant[civ.Star.Id] = civ;
+
+        var dots = new List<StarDot>(galaxy.Count);
+        foreach (var star in galaxy.Stars)
+        {
+            var civ = occupant[star.Id];
+            if (civ is null)
+            {
+                dots.Add(new StarDot(star.Position.X, star.Position.Y, 1.5, StrategyPalette.Empty));
+                continue;
+            }
+
+            // Laying low = dimmer and smaller, i.e. visibly "in the shadows".
+            var layingLow = civ.Posture == DevelopmentPosture.LayLow;
+            var color = _palette.ColorFor(civ.Strategy.Name);
+            dots.Add(new StarDot(
+                star.Position.X,
+                star.Position.Y,
+                layingLow ? 2.5 : 4.0,
+                layingLow ? Dim(color) : color));
+        }
+
+        var strikes = _engine.StrikesInFlight
+            .Select(s => new StrikeSegment(s.Origin.X, s.Origin.Y, s.CurrentPosition.X, s.CurrentPosition.Y))
+            .ToList();
+
+        return new GalaxyFrame(galaxy.Width, galaxy.Height, dots, strikes);
+    }
+
+    private static Color Dim(Color color) => Color.FromArgb(0x66, color.R, color.G, color.B);
 }

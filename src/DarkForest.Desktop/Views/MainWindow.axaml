@@ -1,20 +1,69 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:DarkForest.Desktop.ViewModels"
+        xmlns:controls="using:DarkForest.Desktop.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="720"
         x:Class="DarkForest.Desktop.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Icon="/Assets/avalonia-logo.ico"
-        Title="DarkForest.Desktop">
+        Width="1100" Height="720" MinWidth="760" MinHeight="480"
+        Title="Тёмный лес — симулятор">
 
     <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
         <vm:MainWindowViewModel/>
     </Design.DataContext>
 
-    <TextBlock Text="{Binding Greeting}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <DockPanel>
+        <!-- Toolbar -->
+        <Border DockPanel.Dock="Top" Padding="8" Background="#1B1B22">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button Content="{Binding PlayPauseLabel}" Command="{Binding PlayPauseCommand}" Width="120"/>
+                <Button Content="Step" Command="{Binding StepOneCommand}"/>
+                <Button Content="Restart (R)" Command="{Binding RestartCommand}"/>
+                <Button Content="New galaxy (N)" Command="{Binding NewGalaxyCommand}"/>
+                <Border Width="1" Background="#333" Margin="4,2"/>
+                <Button Content="−" Command="{Binding SlowerCommand}"/>
+                <TextBlock Text="{Binding SpeedLevel, StringFormat='Speed {0}'}" VerticalAlignment="Center" Width="66" TextAlignment="Center"/>
+                <Button Content="+" Command="{Binding FasterCommand}"/>
+                <Border Width="1" Background="#333" Margin="4,2"/>
+                <TextBlock Text="Mode:" VerticalAlignment="Center"/>
+                <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Width="130"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Stats panel -->
+        <Border DockPanel.Dock="Right" Width="240" Padding="14" Background="#15151B">
+            <StackPanel Spacing="10">
+                <TextBlock Text="Статистика" FontWeight="Bold" FontSize="15"/>
+                <TextBlock Text="{Binding Tick, StringFormat='Тик: {0}'}"/>
+                <TextBlock Text="{Binding Seed, StringFormat='Seed: {0}'}" Foreground="#9AA"/>
+                <TextBlock Text="{Binding TotalAlive, StringFormat='Живых всего: {0}'}" FontWeight="SemiBold"/>
+
+                <Border Height="1" Background="#2A2A33" Margin="0,2"/>
+
+                <ItemsControl ItemsSource="{Binding Stats}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:StrategyStat">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
+                                <Ellipse Grid.Column="0" Width="13" Height="13" Fill="{Binding Brush}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Alive}" FontWeight="Bold" VerticalAlignment="Center"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Height="1" Background="#2A2A33" Margin="0,2"/>
+
+                <TextBlock Text="{Binding StrikesLaunched, StringFormat='Ударов запущено: {0}'}"/>
+                <TextBlock Text="{Binding Destroyed, StringFormat='Уничтожено: {0}'}"/>
+                <TextBlock Text="{Binding Explosions, StringFormat='Тех. взрывов: {0}'}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Galaxy canvas -->
+        <controls:GalaxyView Frame="{Binding CurrentFrame}"/>
+    </DockPanel>
 
 </Window>
