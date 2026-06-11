@@ -20,6 +20,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private static readonly int[] IntervalsMs = { 800, 400, 200, 100, 50, 25 };
     private const int StartingStars = 200;
     private const int MaxTicks = 3000;
+    private const int MaxLogEntries = 200;
 
     private readonly DispatcherTimer _timer;
     private readonly StrategyPalette _palette = new();
@@ -53,6 +54,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Live per-strategy survivor counts shown in the side panel and legend.</summary>
     public ObservableCollection<StrategyStat> Stats { get; } = new();
+
+    /// <summary>Narrative events (newest first): first contacts, kills, tech explosions.</summary>
+    public ObservableCollection<string> EventLog { get; } = new();
 
     public string PlayPauseLabel => IsRunning ? "Pause (Space)" : "Play (Space)";
 
@@ -128,13 +132,34 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         Pause();
         _engine = new SimulationEngine(BuildConfig());
+        SubscribeToEvents(_engine);
 
         Stats.Clear();
         foreach (var name in _engine.Civilizations.Select(c => c.Strategy.Name).Distinct().OrderBy(n => n))
             Stats.Add(new StrategyStat(name, _palette.ColorFor(name)));
 
+        EventLog.Clear();
         Refresh(snapshot: null);
     }
+
+    // The new engine is the only thing that keeps these handlers alive; the previous
+    // engine is no longer referenced or stepped, so it (and its handlers) are collectable.
+    private void SubscribeToEvents(SimulationEngine engine)
+    {
+        engine.FirstContact += (_, e) => Log($"первый контакт: {Label(e.Observer)} ← {Label(e.Source)}");
+        engine.CivilizationDestroyed += (_, e) =>
+            Log($"уничтожен {Label(e.Victim)}" + (e.Aggressor is null ? "" : $" ← {Label(e.Aggressor)}"));
+        engine.TechExplosion += (_, e) => Log($"тех. взрыв: {Label(e.Civilization)} → {e.NewTechLevel:F0}");
+    }
+
+    private void Log(string message)
+    {
+        EventLog.Insert(0, $"[{_engine.CurrentTick,4}] {message}");
+        while (EventLog.Count > MaxLogEntries)
+            EventLog.RemoveAt(EventLog.Count - 1);
+    }
+
+    private static string Label(Civilization civ) => $"{civ.Strategy.Name}#{civ.Id}";
 
     private void StepOnce()
     {

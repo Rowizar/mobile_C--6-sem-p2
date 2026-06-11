@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <!-- Single source of help text: the repo's docs/help.md, shown by the F1 window. -->
+    <AvaloniaResource Include="..\..\docs\help.md" Link="Assets/help.md" />
   </ItemGroup>
 
   <ItemGroup>

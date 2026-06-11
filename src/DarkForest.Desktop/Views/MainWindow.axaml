@@ -29,6 +29,8 @@
                 <Border Width="1" Background="#333" Margin="4,2"/>
                 <TextBlock Text="Mode:" VerticalAlignment="Center"/>
                 <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Width="130"/>
+                <Border Width="1" Background="#333" Margin="4,2"/>
+                <TextBlock Text="F1 — справка" VerticalAlignment="Center" Foreground="#889"/>
             </StackPanel>
         </Border>
 
@@ -60,6 +62,15 @@
                 <TextBlock Text="{Binding Destroyed, StringFormat='Уничтожено: {0}'}"/>
                 <TextBlock Text="{Binding Explosions, StringFormat='Тех. взрывов: {0}'}"/>
             </StackPanel>
+        </Border>
+
+        <!-- Event log -->
+        <Border DockPanel.Dock="Bottom" Height="150" Padding="10,8" Background="#101015">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Журнал событий" FontWeight="Bold" Margin="0,0,0,6"/>
+                <ListBox ItemsSource="{Binding EventLog}" Background="Transparent"
+                         FontFamily="Cascadia Code,Consolas,Menlo,monospace" FontSize="12"/>
+            </DockPanel>
         </Border>
 
         <!-- Galaxy canvas -->
