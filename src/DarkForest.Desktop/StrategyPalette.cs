@@ -18,16 +18,15 @@ public sealed class StrategyPalette
                 _colors[name] = color;
     }
 
-    /// <summary>Colour for an empty (unoccupied) star.</summary>
-    public static Color Empty { get; } = Color.FromRgb(0x4A, 0x4A, 0x55);
-
     public Color ColorFor(string strategyName) =>
         _colors.TryGetValue(strategyName, out var color) ? color : Colors.White;
 
+    // Hues follow the reference mock-up: "hush" slate for the quiet, "beacon"
+    // gold for the loud, "ruin" red for the dangerous.
     private static Dictionary<string, Color> Defaults() => new()
     {
-        ["Hider"] = Color.FromRgb(0x4C, 0xAF, 0x50),       // green — survives by hiding
-        ["Broadcaster"] = Color.FromRgb(0xFF, 0xC1, 0x07), // amber — loud and exposed
-        ["Hunter"] = Color.FromRgb(0xE5, 0x39, 0x35),      // red — strikes first
+        ["Hider"] = Color.FromRgb(0x5D, 0x8F, 0x93),       // hush teal-slate — survives by hiding
+        ["Broadcaster"] = Color.FromRgb(0xF5, 0xB9, 0x42), // beacon gold — loud and exposed
+        ["Hunter"] = Color.FromRgb(0xE8, 0x55, 0x4D),      // ruin red — strikes first
     };
 }

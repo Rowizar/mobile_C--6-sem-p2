@@ -14,6 +14,10 @@ namespace DarkForest.Desktop.ViewModels;
 /// on a UI timer, and projects each tick into observable state — a galaxy frame to
 /// draw, live counts per strategy and running totals. All mutation happens on the UI
 /// thread via the dispatcher timer, so no locking is needed.
+///
+/// Transient visual effects (rings, flashes) live here too: they are spawned from
+/// engine events and aged in ticks, so they are as deterministic as the run itself
+/// and the core never learns about them.
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase
 {
@@ -23,9 +27,18 @@ public partial class MainWindowViewModel : ViewModelBase
     private const int MaxTicks = 3000;
     private const int MaxLogEntries = 200;
 
+    // ---- Visual constants (galaxy units unless noted) ----
+    private const double StrikeTrailLength = 30;
+    private const double ExplosionRingMaxRadius = 200;
+    private const int BoomLifetimeTicks = 8;
+    private const int PuffLifetimeTicks = 6;
+    private const double ClickSelectRadius = 18;
+
     private readonly DispatcherTimer _timer;
+    private readonly List<FxRecord> _fx = new();
     private StrategyPalette _palette = new();
     private SimulationEngine _engine = null!;
+    private SimulationConfig _config = null!;
     private AppSettings _settings = new();
     private bool _suppressRestart; // guards against an extra restart while applying settings
 
@@ -43,6 +56,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private int _explosions;
     [ObservableProperty] private int _speedLevel = 3;
     [ObservableProperty] private GalaxyFrame? _currentFrame;
+    [ObservableProperty] private int? _selectedCivId;
 
     // Parameterless ctor for the XAML previewer; uses default settings.
     public MainWindowViewModel() : this(new AppSettings())
@@ -64,10 +78,10 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Live per-strategy survivor counts shown in the side panel and legend.</summary>
     public ObservableCollection<StrategyStat> Stats { get; } = new();
 
-    /// <summary>Narrative events (newest first): first contacts, kills, tech explosions.</summary>
-    public ObservableCollection<string> EventLog { get; } = new();
+    /// <summary>Narrative events (newest first): contacts, strikes, kills, tech explosions.</summary>
+    public ObservableCollection<EventEntry> EventLog { get; } = new();
 
-    public string PlayPauseLabel => IsRunning ? "Pause (Space)" : "Play (Space)";
+    public string PlayPauseLabel => IsRunning ? "⏸ Пауза" : "▶ Пуск";
 
     // ---- Commands ----
 
@@ -113,6 +127,15 @@ public partial class MainWindowViewModel : ViewModelBase
             SpeedLevel--;
     }
 
+    [RelayCommand]
+    private void SetSpeed(object? level)
+    {
+        if (level is int value)
+            SpeedLevel = Math.Clamp(value, 1, IntervalsMs.Length);
+        else if (level is string text && int.TryParse(text, out var parsed))
+            SpeedLevel = Math.Clamp(parsed, 1, IntervalsMs.Length);
+    }
+
     // ---- Generated change hooks ----
 
     partial void OnSpeedLevelChanged(int value) =>
@@ -122,6 +145,38 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!_suppressRestart)
             StartNewRun();
+    }
+
+    partial void OnSelectedCivIdChanged(int? value)
+    {
+        // Rebuild the frame so the selection ring and knowledge web (dis)appear
+        // immediately even while paused.
+        if (_engine is not null)
+            CurrentFrame = BuildFrame();
+    }
+
+    // ---- Selection ----
+
+    /// <summary>Select the civilization nearest to a clicked galaxy point, or clear
+    /// the selection when the click lands in the void. Dead civs stay selectable —
+    /// their ruins keep their story.</summary>
+    public void SelectCivAt(double galaxyX, double galaxyY)
+    {
+        Civilization? best = null;
+        var bestDistance = ClickSelectRadius;
+        foreach (var civ in _engine.Civilizations)
+        {
+            var dx = civ.Star.Position.X - galaxyX;
+            var dy = civ.Star.Position.Y - galaxyY;
+            var distance = Math.Sqrt(dx * dx + dy * dy);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = civ;
+            }
+        }
+
+        SelectedCivId = best?.Id;
     }
 
     // ---- Settings ----
@@ -180,8 +235,11 @@ public partial class MainWindowViewModel : ViewModelBase
     private void StartNewRun()
     {
         Pause();
-        _engine = new SimulationEngine(BuildConfig());
+        _config = BuildConfig();
+        _engine = new SimulationEngine(_config);
         SubscribeToEvents(_engine);
+        _fx.Clear();
+        SelectedCivId = null;
 
         Stats.Clear();
         foreach (var name in _engine.Civilizations.Select(c => c.Strategy.Name).Distinct().OrderBy(n => n))
@@ -195,20 +253,58 @@ public partial class MainWindowViewModel : ViewModelBase
     // engine is no longer referenced or stepped, so it (and its handlers) are collectable.
     private void SubscribeToEvents(SimulationEngine engine)
     {
-        engine.FirstContact += (_, e) => Log($"первый контакт: {Label(e.Observer)} ← {Label(e.Source)}");
+        engine.FirstContact += (_, e) =>
+            Log(EventKind.Contact, $"первый контакт: {Label(e.Observer)} ← {Label(e.Source)}");
+
+        engine.StrikeLaunched += (_, e) =>
+            Log(EventKind.Strike, $"{LabelById(e.Strike.AggressorId)} → удар по {LabelAtStar(e.Strike.TargetStarId)}");
+
+        engine.StrikeArrived += (_, e) =>
+        {
+            if (e.Target is null)
+            {
+                // The star was already empty — the strike wasted itself on a ghost.
+                _fx.Add(new FxRecord(FxKind.Wasted, e.Strike.Target.X, e.Strike.Target.Y, _engine.CurrentTick));
+                Log(EventKind.Info, $"удар {LabelById(e.Strike.AggressorId)} пришёл в пустоту");
+            }
+            else if (!e.Destroyed)
+            {
+                // Grew or exploded past the strike's power during its flight (thesis #3).
+                Log(EventKind.Info, $"{Label(e.Target)} переросла удар и выжила");
+            }
+        };
+
         engine.CivilizationDestroyed += (_, e) =>
-            Log($"уничтожен {Label(e.Victim)}" + (e.Aggressor is null ? "" : $" ← {Label(e.Aggressor)}"));
-        engine.TechExplosion += (_, e) => Log($"тех. взрыв: {Label(e.Civilization)} → {e.NewTechLevel:F0}");
+        {
+            _fx.Add(new FxRecord(FxKind.Death, e.Victim.Star.Position.X, e.Victim.Star.Position.Y, _engine.CurrentTick));
+            Log(EventKind.Kill, $"уничтожена {Label(e.Victim)}" + (e.Aggressor is null ? "" : $" ← {Label(e.Aggressor)}"));
+        };
+
+        engine.TechExplosion += (_, e) =>
+        {
+            _fx.Add(new FxRecord(FxKind.Explosion, e.Civilization.Star.Position.X, e.Civilization.Star.Position.Y, _engine.CurrentTick));
+            Log(EventKind.Explosion, $"техвзрыв: {Label(e.Civilization)} → уровень {e.NewTechLevel:F0}");
+        };
     }
 
-    private void Log(string message)
+    private void Log(EventKind kind, string message)
     {
-        EventLog.Insert(0, $"[{_engine.CurrentTick,4}] {message}");
+        EventLog.Insert(0, new EventEntry(_engine.CurrentTick, message, kind));
         while (EventLog.Count > MaxLogEntries)
             EventLog.RemoveAt(EventLog.Count - 1);
     }
 
     private static string Label(Civilization civ) => $"{civ.Strategy.Name}#{civ.Id}";
+
+    private string LabelById(int civId) => Label(_engine.Civilizations[civId]);
+
+    private string LabelAtStar(int starId)
+    {
+        foreach (var civ in _engine.Civilizations)
+            if (civ.IsAlive && civ.Star.Id == starId)
+                return Label(civ);
+        return $"звезде #{starId}";
+    }
 
     private void StepOnce()
     {
@@ -259,42 +355,181 @@ public partial class MainWindowViewModel : ViewModelBase
         },
     };
 
+    // ---- Frame assembly ----
+
     private GalaxyFrame BuildFrame()
     {
         var galaxy = _engine.Galaxy;
 
-        // Which living civilization sits on each star (empty stars stay null).
+        // Which civilization sits on each star: the living occupy theirs, the dead
+        // leave a ruin we keep drawing (first death wins if a star ever turned over).
         var occupant = new Civilization?[galaxy.Count];
+        var ruin = new Civilization?[galaxy.Count];
         foreach (var civ in _engine.Civilizations)
+        {
             if (civ.IsAlive)
                 occupant[civ.Star.Id] = civ;
-
-        var dots = new List<StarDot>(galaxy.Count);
-        foreach (var star in galaxy.Stars)
-        {
-            var civ = occupant[star.Id];
-            if (civ is null)
-            {
-                dots.Add(new StarDot(star.Position.X, star.Position.Y, 1.5, StrategyPalette.Empty));
-                continue;
-            }
-
-            // Laying low = dimmer and smaller, i.e. visibly "in the shadows".
-            var layingLow = civ.Posture == DevelopmentPosture.LayLow;
-            var color = _palette.ColorFor(civ.Strategy.Name);
-            dots.Add(new StarDot(
-                star.Position.X,
-                star.Position.Y,
-                layingLow ? 2.5 : 4.0,
-                layingLow ? Dim(color) : color));
+            else
+                ruin[civ.Star.Id] ??= civ;
         }
 
-        var strikes = _engine.StrikesInFlight
-            .Select(s => new StrikeSegment(s.Origin.X, s.Origin.Y, s.CurrentPosition.X, s.CurrentPosition.Y))
-            .ToList();
+        var emptyStars = new List<StarDot>();
+        var civs = new List<CivDot>();
+        foreach (var star in galaxy.Stars)
+        {
+            if (occupant[star.Id] is { } civ)
+            {
+                civs.Add(new CivDot(
+                    star.Position.X,
+                    star.Position.Y,
+                    RadiusFor(civ.TechLevel),
+                    _palette.ColorFor(civ.Strategy.Name),
+                    civ.Posture == DevelopmentPosture.LayLow ? CivDotState.Hiding : CivDotState.Glowing));
+            }
+            else if (ruin[star.Id] is { } dead)
+            {
+                civs.Add(new CivDot(
+                    star.Position.X,
+                    star.Position.Y,
+                    RadiusFor(dead.TechLevel),
+                    _palette.ColorFor(dead.Strategy.Name),
+                    CivDotState.Dead));
+            }
+            else
+            {
+                // Faint backdrop star; size/alpha vary deterministically by id so the
+                // field looks organic but identical for the same seed.
+                emptyStars.Add(new StarDot(
+                    star.Position.X,
+                    star.Position.Y,
+                    0.8 + star.Id % 3 * 0.3,
+                    0.10 + star.Id % 5 * 0.04));
+            }
+        }
 
-        return new GalaxyFrame(galaxy.Width, galaxy.Height, dots, strikes);
+        var strikes = new List<StrikeSegment>(_engine.StrikesInFlight.Count);
+        foreach (var strike in _engine.StrikesInFlight)
+            strikes.Add(BuildTracer(strike));
+
+        var (knowledgeLines, selection) = BuildSelectionOverlay();
+
+        return new GalaxyFrame(
+            galaxy.Width, galaxy.Height, emptyStars, civs, strikes, BuildEffects(), knowledgeLines, selection);
     }
 
-    private static Color Dim(Color color) => Color.FromArgb(0x66, color.R, color.G, color.B);
+    /// <summary>Dot radius grows with tech level (log-compressed): growth IS visibility.</summary>
+    private static double RadiusFor(double techLevel) =>
+        Math.Min(9, 2.4 + 2.0 * Math.Log2(1 + Math.Max(0, techLevel)));
+
+    /// <summary>A strike is drawn as a short tracer ending in its current front,
+    /// not the whole flown path — long lines would smother the field.</summary>
+    private static StrikeSegment BuildTracer(Strike strike)
+    {
+        var head = strike.CurrentPosition;
+        var dx = head.X - strike.Origin.X;
+        var dy = head.Y - strike.Origin.Y;
+        var travelled = Math.Sqrt(dx * dx + dy * dy);
+
+        if (travelled <= StrikeTrailLength || travelled == 0)
+            return new StrikeSegment(strike.Origin.X, strike.Origin.Y, head.X, head.Y);
+
+        var fraction = (travelled - StrikeTrailLength) / travelled;
+        return new StrikeSegment(
+            strike.Origin.X + dx * fraction,
+            strike.Origin.Y + dy * fraction,
+            head.X,
+            head.Y);
+    }
+
+    private List<EffectShape> BuildEffects()
+    {
+        var galaxy = _engine.Galaxy;
+        var diagonal = Math.Sqrt(galaxy.Width * galaxy.Width + galaxy.Height * galaxy.Height);
+
+        _fx.RemoveAll(fx => IsExpired(fx, diagonal));
+
+        var shapes = new List<EffectShape>(_fx.Count);
+        foreach (var fx in _fx)
+        {
+            var age = Math.Max(0, Tick - fx.StartTick);
+            switch (fx.Kind)
+            {
+                case FxKind.Explosion:
+                {
+                    // The louder signal radiates outward at signal speed — a golden front.
+                    var radius = Math.Max(3, age * _config.SignalSpeed);
+                    shapes.Add(new EffectShape(
+                        fx.X, fx.Y, radius, 0.55 * (1 - radius / ExplosionRingMaxRadius), EffectKind.SignalRing));
+                    break;
+                }
+                case FxKind.Death:
+                {
+                    // News of the destruction crosses the whole field at signal speed.
+                    var radius = Math.Max(3, age * _config.SignalSpeed);
+                    shapes.Add(new EffectShape(
+                        fx.X, fx.Y, radius, 0.5 * (1 - radius / diagonal), EffectKind.DeathRing));
+
+                    if (age <= BoomLifetimeTicks)
+                    {
+                        var progress = age / (double)BoomLifetimeTicks;
+                        shapes.Add(new EffectShape(
+                            fx.X, fx.Y, 3 + progress * 16, 0.5 * (1 - progress), EffectKind.Boom));
+                    }
+
+                    break;
+                }
+                case FxKind.Wasted:
+                {
+                    var progress = age / (double)PuffLifetimeTicks;
+                    shapes.Add(new EffectShape(
+                        fx.X, fx.Y, 2 + progress * 9, 0.45 * (1 - progress), EffectKind.Puff));
+                    break;
+                }
+            }
+        }
+
+        return shapes;
+    }
+
+    private bool IsExpired(FxRecord fx, double diagonal)
+    {
+        var age = Tick - fx.StartTick;
+        return fx.Kind switch
+        {
+            FxKind.Explosion => age * _config.SignalSpeed >= ExplosionRingMaxRadius,
+            FxKind.Death => age * _config.SignalSpeed >= diagonal,
+            _ => age > PuffLifetimeTicks,
+        };
+    }
+
+    private (IReadOnlyList<KnowledgeLine> Lines, SelectionMarker? Marker) BuildSelectionOverlay()
+    {
+        if (SelectedCivId is not { } id || id < 0 || id >= _engine.Civilizations.Count)
+            return (Array.Empty<KnowledgeLine>(), null);
+
+        var civ = _engine.Civilizations[id];
+        var origin = civ.Star.Position;
+
+        var lines = new List<KnowledgeLine>();
+        foreach (var contact in civ.KnownContacts())
+        {
+            lines.Add(new KnowledgeLine(
+                origin.X, origin.Y,
+                contact.Position.X, contact.Position.Y,
+                contact.PerceivedTechLevel >= _config.ThreatTechThreshold));
+        }
+
+        return (lines, new SelectionMarker(origin.X, origin.Y, Label(civ)));
+    }
+
+    // ---- Transient effect bookkeeping ----
+
+    private enum FxKind
+    {
+        Explosion,
+        Death,
+        Wasted,
+    }
+
+    private readonly record struct FxRecord(FxKind Kind, double X, double Y, int StartTick);
 }

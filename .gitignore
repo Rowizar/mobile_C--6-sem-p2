@@ -1,6 +1,8 @@
 # ---- Project-specific ----
 # Local agent instructions, not part of the deliverable
 CLAUDE.md
+# Local design reference for the GUI restyle, not part of the deliverable
+dark-forest.test HTML.html
 
 # ---- Build results ----
 [Dd]ebug/

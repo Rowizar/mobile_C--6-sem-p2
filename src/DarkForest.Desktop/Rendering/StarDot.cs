@@ -1,7 +1,6 @@
-using Avalonia.Media;
-
 namespace DarkForest.Desktop.Rendering;
 
-/// <summary>A single star to draw, in galaxy coordinates. Empty stars and living
-/// civilizations differ only by radius and colour, computed by the view model.</summary>
-public readonly record struct StarDot(double X, double Y, double Radius, Color Color);
+/// <summary>An empty star drawn as a faint backdrop dot, in galaxy coordinates.
+/// Radius and alpha vary slightly per star (derived from its id) so the field
+/// reads as a starfield rather than a uniform grid of pixels.</summary>
+public readonly record struct StarDot(double X, double Y, double Radius, double Alpha);
