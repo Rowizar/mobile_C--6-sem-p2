@@ -8,6 +8,8 @@ namespace DarkForest.Desktop.Views;
 
 public partial class MainWindow : Window
 {
+    private HelpWindow? _helpWindow; // single instance; F1 re-activates instead of stacking copies
+
     public MainWindow()
     {
         InitializeComponent();
@@ -40,7 +42,7 @@ public partial class MainWindow : Window
                 vm.NewGalaxyCommand.Execute(null);
                 break;
             case Key.F1:
-                new HelpWindow().Show(this);
+                ShowHelp();
                 break;
             case Key.OemComma when e.KeyModifiers.HasFlag(KeyModifiers.Control):
                 _ = OpenSettingsAsync(vm);
@@ -50,6 +52,20 @@ public partial class MainWindow : Window
         }
 
         e.Handled = true;
+    }
+
+    private void ShowHelp()
+    {
+        if (_helpWindow is null)
+        {
+            _helpWindow = new HelpWindow();
+            _helpWindow.Closed += (_, _) => _helpWindow = null;
+            _helpWindow.Show(this);
+        }
+        else
+        {
+            _helpWindow.Activate();
+        }
     }
 
     private async Task OpenSettingsAsync(MainWindowViewModel vm)

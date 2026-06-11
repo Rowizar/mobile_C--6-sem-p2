@@ -138,6 +138,10 @@ public partial class MainWindowViewModel : ViewModelBase
         _settings = settings;
         _palette = new StrategyPalette(ParseColors(settings.StrategyColors));
         SpeedLevel = Math.Clamp(settings.DefaultSpeedLevel, 1, IntervalsMs.Length);
+        // Apply the interval explicitly: if SpeedLevel did not change above, the
+        // OnSpeedLevelChanged hook never fires and the timer would keep its default
+        // zero interval — i.e. run at uncontrolled maximum speed.
+        _timer.Interval = TimeSpan.FromMilliseconds(IntervalsMs[SpeedLevel - 1]);
         Mode = settings.DefaultMode;
         _suppressRestart = false;
 
@@ -158,8 +162,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void Play()
     {
+        // A finished run has nothing left to step; pressing Play would silently do
+        // nothing. Replaying the same seed is the least surprising interpretation.
         if (_engine.CurrentTick >= MaxTicks)
-            return; // nothing left to run
+            StartNewRun();
 
         _timer.Start();
         IsRunning = true;
