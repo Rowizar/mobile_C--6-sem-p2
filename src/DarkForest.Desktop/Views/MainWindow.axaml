@@ -187,6 +187,11 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
+                            <Border Height="1" Background="{DynamicResource CardBorderBrush}" Margin="0,8"/>
+
+                            <TextBlock Classes="dim" FontSize="11" Text="живые по тикам"/>
+                            <controls:SparklineView Height="54" Data="{Binding SparkData}"/>
                         </StackPanel>
                     </Border>
 

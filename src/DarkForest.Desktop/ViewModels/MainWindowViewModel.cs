@@ -33,9 +33,12 @@ public partial class MainWindowViewModel : ViewModelBase
     private const int BoomLifetimeTicks = 8;
     private const int PuffLifetimeTicks = 6;
     private const double ClickSelectRadius = 18;
+    private const int SparkMaxPoints = 600;
 
     private readonly DispatcherTimer _timer;
     private readonly List<FxRecord> _fx = new();
+    private readonly List<List<int>> _sparkValues = new(); // one list per Stats row
+    private int _sparkStride = 1; // record every Nth tick; doubles when history overflows
     private StrategyPalette _palette = new();
     private SimulationEngine _engine = null!;
     private SimulationConfig _config = null!;
@@ -72,6 +75,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private int _knownContactsCount;
     [ObservableProperty] private int _speedLevel = 3;
     [ObservableProperty] private GalaxyFrame? _currentFrame;
+    [ObservableProperty] private SparkData? _sparkData;
     [ObservableProperty] private int? _selectedCivId;
 
     // Parameterless ctor for the XAML previewer; uses default settings.
@@ -265,6 +269,13 @@ public partial class MainWindowViewModel : ViewModelBase
             Stats.Add(new StrategyStat(name, _palette.ColorFor(name)));
 
         InitialCount = _engine.Civilizations.Count;
+
+        _sparkValues.Clear();
+        foreach (var _ in Stats)
+            _sparkValues.Add(new List<int>());
+        _sparkStride = 1;
+        SparkData = null;
+
         EventLog.Clear();
         Refresh(snapshot: null);
     }
@@ -363,7 +374,38 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         TotalAlive = snapshot?.TotalAlive ?? total;
+        RecordSparkPoint();
         CurrentFrame = BuildFrame();
+    }
+
+    /// <summary>Append one sparkline sample per strategy. When the history outgrows
+    /// the point budget it is halved and the sampling stride doubled (reference
+    /// approach) — memory stays bounded over arbitrarily long runs.</summary>
+    private void RecordSparkPoint()
+    {
+        if (Tick % _sparkStride != 0)
+            return;
+
+        for (var i = 0; i < Stats.Count; i++)
+            _sparkValues[i].Add(Stats[i].Alive);
+
+        if (_sparkValues.Count > 0 && _sparkValues[0].Count > SparkMaxPoints)
+        {
+            foreach (var values in _sparkValues)
+            {
+                var kept = new List<int>((values.Count + 1) / 2);
+                for (var i = 0; i < values.Count; i += 2)
+                    kept.Add(values[i]);
+                values.Clear();
+                values.AddRange(kept);
+            }
+
+            _sparkStride *= 2;
+        }
+
+        SparkData = new SparkData(
+            InitialCount,
+            Stats.Select((stat, i) => new SparkSeries(stat.Color, _sparkValues[i])).ToList());
     }
 
     private SimulationConfig BuildConfig() => new()
