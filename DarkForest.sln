@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DarkForest.Cli", "src\DarkF
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DarkForest.Core.Tests", "tests\DarkForest.Core.Tests\DarkForest.Core.Tests.csproj", "{163669FF-2B78-4149-8BAD-8E421CB3ACE7}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DarkForest.Desktop", "src\DarkForest.Desktop\DarkForest.Desktop.csproj", "{78F947AE-879B-4078-9E74-DD197B39D528}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -57,6 +59,18 @@ Global
 		{163669FF-2B78-4149-8BAD-8E421CB3ACE7}.Release|x64.Build.0 = Release|Any CPU
 		{163669FF-2B78-4149-8BAD-8E421CB3ACE7}.Release|x86.ActiveCfg = Release|Any CPU
 		{163669FF-2B78-4149-8BAD-8E421CB3ACE7}.Release|x86.Build.0 = Release|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Debug|x64.Build.0 = Debug|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Debug|x86.Build.0 = Debug|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Release|Any CPU.Build.0 = Release|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Release|x64.ActiveCfg = Release|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Release|x64.Build.0 = Release|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Release|x86.ActiveCfg = Release|Any CPU
+		{78F947AE-879B-4078-9E74-DD197B39D528}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -65,5 +79,6 @@ Global
 		{631110D8-C60A-4DEA-8F2E-8407B9F9C35E} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{955ACD8A-2206-4398-8C91-7269AD67F09C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{163669FF-2B78-4149-8BAD-8E421CB3ACE7} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{78F947AE-879B-4078-9E74-DD197B39D528} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal
