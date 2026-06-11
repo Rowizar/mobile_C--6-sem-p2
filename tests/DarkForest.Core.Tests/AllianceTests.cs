@@ -163,6 +163,42 @@ public class AllianceTests
     }
 
     [Fact]
+    public void AllyOfBothSides_NeverStrikesItsOwnAlly()
+    {
+        // Overlapping alliance graphs: A–B allied, B–C allied, A–C strangers.
+        // A snipes C; C survives and answers, and B is told that its ally A is
+        // the aggressor — loyalty wins, B must stay out of it. (This is the fix
+        // for the eternal allied-triangle war.)
+        var cfg = Cfg() with { SignalSpeed = 1000, DetectionSensitivity = 500 };
+        var (galaxy, civs) = World(
+            cfg,
+            (new StrikeOnceAtTickZero(), 0, 0),     // A, lays low
+            (new BroadcasterStrategy(), 100, 0),    // B, ally of both
+            (new BroadcasterStrategy(), 200, 0));   // C, the victim
+        civs[0].Posture = DevelopmentPosture.LayLow;
+        civs[0].RecordContact(new KnownContact(2, 0, 0, PerceivedTechLevel: 100, new Position(200, 0)));
+        civs[0].AddAlly(1);
+        civs[1].AddAlly(0);
+        civs[1].AddAlly(2);
+        civs[2].AddAlly(1);
+
+        var engine = new SimulationEngine(cfg, galaxy, civs, new Random(1));
+        var strikesByB = 0;
+        var strikesByC = 0;
+        engine.StrikeLaunched += (_, e) =>
+        {
+            if (e.Strike.AggressorId == 1) strikesByB++;
+            if (e.Strike.AggressorId == 2) strikesByC++;
+        };
+
+        engine.Run();
+
+        civs[2].IsAlive.Should().BeTrue();  // power 5 cannot kill tech 100
+        strikesByC.Should().Be(1);          // the victim answers the stranger
+        strikesByB.Should().Be(0);          // the torn ally never fires at its own
+    }
+
+    [Fact]
     public void Run_SameSeed_WithAlliances_ProducesIdenticalSnapshots()
     {
         var cfg = Cfg() with

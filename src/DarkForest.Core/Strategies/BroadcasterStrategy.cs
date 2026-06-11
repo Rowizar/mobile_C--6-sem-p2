@@ -24,7 +24,13 @@ public sealed class BroadcasterStrategy : ICivilizationStrategy
         //     chain of suspicion, it closes one. Freshest grievance first, ties
         //     by id; the engine consumes it as the counter-strike launches —
         //     one answer per offence, not a vendetta.
+        //
+        //     One exception: an ALLY is never answered. Alliance graphs overlap,
+        //     so news can blame our ally for striking its own enemy who happens
+        //     to be our other ally; firing back would dissolve the very pact
+        //     that makes us strong. Loyalty outranks the licence to answer.
         var grievance = self.Grievances
+            .Where(g => !self.AllyIds.Contains(g.Aggressor.SourceId))
             .OrderByDescending(g => g.LearnedAtTick)
             .ThenBy(g => g.Aggressor.SourceId)
             .FirstOrDefault();

@@ -84,6 +84,19 @@ public class RetaliationTests
     }
 
     [Fact]
+    public void Broadcaster_IgnoresGrievancesAgainstItsOwnAllies()
+    {
+        // Tangled alliance graphs can blame an ally for striking a mutual friend;
+        // loyalty outranks the licence to answer — the grievance stays inert.
+        var view = Self(new[] { GrievanceAgainst(3, Now) }) with { AllyIds = new[] { 3 } };
+
+        var decision = new BroadcasterStrategy().Decide(
+            view, Array.Empty<KnownContact>(), new SimulationContext(Now, SimulationMode.Classic, 0));
+
+        decision.Action.Should().NotBeOfType<CivilizationAction.Strike>();
+    }
+
+    [Fact]
     public void Broadcaster_WithoutGrievances_NeverStrikes()
     {
         var decision = new BroadcasterStrategy().Decide(

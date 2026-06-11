@@ -508,6 +508,9 @@ public sealed class SimulationEngine
     {
         foreach (var allyId in victim.AllyIds())
         {
+            if (allyId == strike.AggressorId)
+                continue; // the aggressor needs no news of its own strike
+
             var ally = _civilizations[allyId];
             if (!ally.IsAlive)
                 continue;
