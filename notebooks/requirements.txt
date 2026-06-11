@@ -1,0 +1,5 @@
+# Dependencies for simulation_demo.ipynb
+# Install:  python -m pip install -r notebooks/requirements.txt
+pandas
+matplotlib
+notebook

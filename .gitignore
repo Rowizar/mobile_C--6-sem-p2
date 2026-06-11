@@ -82,3 +82,5 @@ Desktop.ini
 # ---- Generated simulation output ----
 *.csv
 !scenarios/**/*.csv
+# Sample sweep data shipped with the notebook so the demo opens without re-running the CLI
+!notebooks/sensitivity_sweep.csv
