@@ -42,18 +42,34 @@ public partial class MainWindowViewModel : ViewModelBase
     private AppSettings _settings = new();
     private bool _suppressRestart; // guards against an extra restart while applying settings
 
-    [ObservableProperty] private int _seed = 42;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusLine))]
+    private int _seed = 42;
+
     [ObservableProperty] private SimulationMode _mode = SimulationMode.Classic;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlayPauseLabel))]
     private bool _isRunning;
 
-    [ObservableProperty] private int _tick;
-    [ObservableProperty] private int _totalAlive;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusLine))]
+    private int _tick;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusLine))]
+    private int _totalAlive;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusLine))]
+    private int _initialCount;
+
     [ObservableProperty] private int _strikesLaunched;
+    [ObservableProperty] private int _strikesInFlightCount;
     [ObservableProperty] private int _destroyed;
     [ObservableProperty] private int _explosions;
+    [ObservableProperty] private int _hidingCount;
+    [ObservableProperty] private int _knownContactsCount;
     [ObservableProperty] private int _speedLevel = 3;
     [ObservableProperty] private GalaxyFrame? _currentFrame;
     [ObservableProperty] private int? _selectedCivId;
@@ -82,6 +98,9 @@ public partial class MainWindowViewModel : ViewModelBase
     public ObservableCollection<EventEntry> EventLog { get; } = new();
 
     public string PlayPauseLabel => IsRunning ? "⏸ Пауза" : "▶ Пуск";
+
+    /// <summary>Header status line, reference style: tick, survivors, seed.</summary>
+    public string StatusLine => $"t={Tick} · живы {TotalAlive}/{InitialCount} · сид {Seed}";
 
     // ---- Commands ----
 
@@ -245,6 +264,7 @@ public partial class MainWindowViewModel : ViewModelBase
         foreach (var name in _engine.Civilizations.Select(c => c.Strategy.Name).Distinct().OrderBy(n => n))
             Stats.Add(new StrategyStat(name, _palette.ColorFor(name)));
 
+        InitialCount = _engine.Civilizations.Count;
         EventLog.Clear();
         Refresh(snapshot: null);
     }
@@ -325,8 +345,13 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         Tick = _engine.CurrentTick;
         StrikesLaunched = _engine.TotalStrikesLaunched;
+        StrikesInFlightCount = _engine.StrikesInFlight.Count;
         Destroyed = _engine.TotalCivilizationsDestroyed;
         Explosions = _engine.TotalTechExplosions;
+        KnownContactsCount = snapshot?.TotalContacts
+            ?? _engine.Civilizations.Where(c => c.IsAlive).Sum(c => c.KnownContactCount);
+        HidingCount = _engine.Civilizations.Count(
+            c => c.IsAlive && c.Posture == DevelopmentPosture.LayLow);
 
         var total = 0;
         foreach (var stat in Stats)

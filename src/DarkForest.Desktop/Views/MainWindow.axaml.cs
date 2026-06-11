@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using DarkForest.Desktop.Controls;
 using DarkForest.Desktop.Settings;
 using DarkForest.Desktop.ViewModels;
 
@@ -44,6 +45,9 @@ public partial class MainWindow : Window
             case Key.F1:
                 ShowHelp();
                 break;
+            case Key.Escape:
+                vm.SelectedCivId = null;
+                break;
             case Key.OemComma when e.KeyModifiers.HasFlag(KeyModifiers.Control):
                 _ = OpenSettingsAsync(vm);
                 break;
@@ -52,6 +56,18 @@ public partial class MainWindow : Window
         }
 
         e.Handled = true;
+    }
+
+    /// <summary>Click on the canvas: translate to galaxy coordinates and (de)select
+    /// the nearest civilization — its dossier and knowledge web follow.</summary>
+    private void OnGalaxyPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || sender is not GalaxyView view)
+            return;
+
+        var point = e.GetPosition(view);
+        if (view.TryMapToGalaxy(point, out var galaxyX, out var galaxyY))
+            vm.SelectCivAt(galaxyX, galaxyY);
     }
 
     private void ShowHelp()

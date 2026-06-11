@@ -2,79 +2,221 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:DarkForest.Desktop.ViewModels"
         xmlns:controls="using:DarkForest.Desktop.Controls"
+        xmlns:conv="using:DarkForest.Desktop.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="720"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="DarkForest.Desktop.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Width="1100" Height="720" MinWidth="760" MinHeight="480"
-        Title="Тёмный лес — симулятор">
+        Width="1280" Height="800" MinWidth="1020" MinHeight="640"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource InkBrush}"
+        Title="Тёмный лес — агентная модель">
 
     <Design.DataContext>
         <vm:MainWindowViewModel/>
     </Design.DataContext>
 
-    <DockPanel>
-        <!-- Toolbar -->
-        <Border DockPanel.Dock="Top" Padding="8" Background="#1B1B22">
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button Content="{Binding PlayPauseLabel}" Command="{Binding PlayPauseCommand}" Width="120"/>
-                <Button Content="Step" Command="{Binding StepOneCommand}"/>
-                <Button Content="Restart (R)" Command="{Binding RestartCommand}"/>
-                <Button Content="New galaxy (N)" Command="{Binding NewGalaxyCommand}"/>
-                <Border Width="1" Background="#333" Margin="4,2"/>
-                <Button Content="−" Command="{Binding SlowerCommand}"/>
-                <TextBlock Text="{Binding SpeedLevel, StringFormat='Speed {0}'}" VerticalAlignment="Center" Width="66" TextAlignment="Center"/>
-                <Button Content="+" Command="{Binding FasterCommand}"/>
-                <Border Width="1" Background="#333" Margin="4,2"/>
-                <TextBlock Text="Mode:" VerticalAlignment="Center"/>
-                <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Width="130"/>
-                <Border Width="1" Background="#333" Margin="4,2"/>
-                <TextBlock Text="F1 — справка" VerticalAlignment="Center" Foreground="#889"/>
-            </StackPanel>
-        </Border>
+    <Grid RowDefinitions="Auto,*">
 
-        <!-- Stats panel -->
-        <Border DockPanel.Dock="Right" Width="240" Padding="14" Background="#15151B">
-            <StackPanel Spacing="10">
-                <TextBlock Text="Статистика" FontWeight="Bold" FontSize="15"/>
-                <TextBlock Text="{Binding Tick, StringFormat='Тик: {0}'}"/>
-                <TextBlock Text="{Binding Seed, StringFormat='Seed: {0}'}" Foreground="#9AA"/>
-                <TextBlock Text="{Binding TotalAlive, StringFormat='Живых всего: {0}'}" FontWeight="SemiBold"/>
-
-                <Border Height="1" Background="#2A2A33" Margin="0,2"/>
-
-                <ItemsControl ItemsSource="{Binding Stats}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:StrategyStat">
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
-                                <Ellipse Grid.Column="0" Width="13" Height="13" Fill="{Binding Brush}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="{Binding Alive}" FontWeight="Bold" VerticalAlignment="Center"/>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <Border Height="1" Background="#2A2A33" Margin="0,2"/>
-
-                <TextBlock Text="{Binding StrikesLaunched, StringFormat='Ударов запущено: {0}'}"/>
-                <TextBlock Text="{Binding Destroyed, StringFormat='Уничтожено: {0}'}"/>
-                <TextBlock Text="{Binding Explosions, StringFormat='Тех. взрывов: {0}'}"/>
-            </StackPanel>
-        </Border>
-
-        <!-- Event log -->
-        <Border DockPanel.Dock="Bottom" Height="150" Padding="10,8" Background="#101015">
+        <!-- ================= Header ================= -->
+        <Border Grid.Row="0" Padding="20,14,20,10"
+                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,0,1">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Журнал событий" FontWeight="Bold" Margin="0,0,0,6"/>
-                <ListBox ItemsSource="{Binding EventLog}" Background="Transparent"
-                         FontFamily="Cascadia Code,Consolas,Menlo,monospace" FontSize="12"/>
+                <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+                    <TextBlock Text="ТЁМНЫЙ ЛЕС" FontSize="15" FontWeight="Bold" LetterSpacing="6"
+                               Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Classes="dim" FontSize="12" VerticalAlignment="Center"
+                               Text="выживание · цепь подозрений · технологический взрыв"/>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                           Classes="mono dim" FontSize="12"
+                           Text="{Binding StatusLine}"/>
             </DockPanel>
         </Border>
 
-        <!-- Galaxy canvas -->
-        <controls:GalaxyView Frame="{Binding CurrentFrame}"/>
-    </DockPanel>
+        <!-- ================= Main ================= -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,372" Margin="14">
+
+            <!-- Stage: canvas + legend -->
+            <Grid Grid.Column="0" RowDefinitions="*,Auto" Margin="0,0,14,0">
+                <Border Grid.Row="0" BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1" CornerRadius="10">
+                    <controls:GalaxyView x:Name="Galaxy"
+                                         Frame="{Binding CurrentFrame}"
+                                         PointerPressed="OnGalaxyPressed"
+                                         Cursor="Cross"/>
+                </Border>
+
+                <!-- Legend -->
+                <WrapPanel Grid.Row="1" Margin="4,8,0,0" ItemSpacing="16" LineSpacing="4">
+                    <ItemsControl ItemsSource="{Binding Stats}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="16"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StrategyStat">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="10" Height="10" Fill="{Binding Brush}" VerticalAlignment="Center"/>
+                                    <TextBlock Classes="dim" FontSize="11.5" Text="{Binding Name}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse Width="10" Height="10" Stroke="#8C76829C" StrokeThickness="1.4"
+                                 StrokeDashArray="2,2" VerticalAlignment="Center"/>
+                        <TextBlock Classes="dim" FontSize="11.5" Text="затаилась" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="✕" FontSize="11" Foreground="{DynamicResource RuinBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="dim" FontSize="11.5" Text="уничтожена" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse Width="10" Height="10" Stroke="{DynamicResource BeaconBrush}" StrokeThickness="1.4" VerticalAlignment="Center"/>
+                        <TextBlock Classes="dim" FontSize="11.5" Text="фронт техвзрыва" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse Width="10" Height="10" Stroke="{DynamicResource RuinBrush}" StrokeThickness="1.4" VerticalAlignment="Center"/>
+                        <TextBlock Classes="dim" FontSize="11.5" Text="вспышка гибели" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Rectangle Width="12" Height="2" Fill="#FF8D85" VerticalAlignment="Center"/>
+                        <TextBlock Classes="dim" FontSize="11.5" Text="удар в полёте" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </WrapPanel>
+            </Grid>
+
+            <!-- Side column: cards -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="12">
+
+                    <!-- ==== Control card ==== -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="cap" Text="УПРАВЛЕНИЕ"/>
+
+                            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                                <Button Classes="df primary" MinWidth="96"
+                                        Content="{Binding PlayPauseLabel}" Command="{Binding PlayPauseCommand}"/>
+                                <Button Classes="df" Content="Шаг" Command="{Binding StepOneCommand}"/>
+                                <Button Classes="df" Content="Рестарт" Command="{Binding RestartCommand}"/>
+                                <Button Classes="df" Content="Новая галактика" Command="{Binding NewGalaxyCommand}"/>
+                            </WrapPanel>
+
+                            <!-- Speed -->
+                            <DockPanel>
+                                <TextBlock Classes="dim" FontSize="12" Text="Темп" VerticalAlignment="Center"/>
+                                <Border Classes="seggroup" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Classes="seg" GroupName="speed" Content="×1"
+                                                     IsChecked="{Binding SpeedLevel, Converter={x:Static conv:EqualsConverter.Instance}, ConverterParameter=1}"/>
+                                        <RadioButton Classes="seg" GroupName="speed" Content="×2"
+                                                     IsChecked="{Binding SpeedLevel, Converter={x:Static conv:EqualsConverter.Instance}, ConverterParameter=2}"/>
+                                        <RadioButton Classes="seg" GroupName="speed" Content="×4"
+                                                     IsChecked="{Binding SpeedLevel, Converter={x:Static conv:EqualsConverter.Instance}, ConverterParameter=3}"/>
+                                        <RadioButton Classes="seg" GroupName="speed" Content="×8"
+                                                     IsChecked="{Binding SpeedLevel, Converter={x:Static conv:EqualsConverter.Instance}, ConverterParameter=4}"/>
+                                        <RadioButton Classes="seg" GroupName="speed" Content="×16"
+                                                     IsChecked="{Binding SpeedLevel, Converter={x:Static conv:EqualsConverter.Instance}, ConverterParameter=5}"/>
+                                        <RadioButton Classes="seg" GroupName="speed" Content="×32"
+                                                     IsChecked="{Binding SpeedLevel, Converter={x:Static conv:EqualsConverter.Instance}, ConverterParameter=6}"/>
+                                    </StackPanel>
+                                </Border>
+                            </DockPanel>
+
+                            <!-- Mode -->
+                            <DockPanel>
+                                <TextBlock Classes="dim" FontSize="12" Text="Режим" VerticalAlignment="Center"/>
+                                <Border Classes="seggroup" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Classes="seg" GroupName="mode" Content="Классика"
+                                                     IsChecked="{Binding Mode, Converter={x:Static conv:EqualsConverter.Instance}, ConverterParameter=Classic}"/>
+                                        <RadioButton Classes="seg" GroupName="mode" Content="Оптимизм"
+                                                     IsChecked="{Binding Mode, Converter={x:Static conv:EqualsConverter.Instance}, ConverterParameter=Optimistic}"/>
+                                    </StackPanel>
+                                </Border>
+                            </DockPanel>
+
+                            <TextBlock Classes="dim" FontSize="11"
+                                       Text="Space пауза · +/− темп · R рестарт · N новая · F1 справка"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- ==== Stats card ==== -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="cap" Text="СТАТИСТИКА"/>
+
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                                <TextBlock Grid.Row="0" Classes="dim" FontSize="12.5" Text="затаились" Margin="0,2"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" FontSize="12.5"
+                                           Text="{Binding HidingCount}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="1" Classes="dim" FontSize="12.5" Text="известно контактов" Margin="0,2"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" FontSize="12.5"
+                                           Text="{Binding KnownContactsCount}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="2" Classes="dim" FontSize="12.5" Text="ударов / в полёте" Margin="0,2"/>
+                                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <TextBlock Classes="mono" FontSize="12.5" Text="{Binding StrikesLaunched}"/>
+                                    <TextBlock Classes="mono dim" FontSize="12.5" Text=" / "/>
+                                    <TextBlock Classes="mono" FontSize="12.5" Text="{Binding StrikesInFlightCount}"/>
+                                </StackPanel>
+                                <TextBlock Grid.Row="3" Classes="dim" FontSize="12.5" Text="уничтожено" Margin="0,2"/>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Classes="mono" FontSize="12.5"
+                                           Foreground="{DynamicResource RuinBrush}"
+                                           Text="{Binding Destroyed}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="4" Classes="dim" FontSize="12.5" Text="техвзрывов" Margin="0,2"/>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Classes="mono" FontSize="12.5"
+                                           Foreground="{DynamicResource BeaconBrush}"
+                                           Text="{Binding Explosions}" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource CardBorderBrush}" Margin="0,8"/>
+
+                            <ItemsControl ItemsSource="{Binding Stats}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:StrategyStat">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
+                                            <Ellipse Grid.Column="0" Width="11" Height="11" Fill="{Binding Brush}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" FontSize="12.5" Text="{Binding Name}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Classes="mono" FontSize="12.5" FontWeight="Bold"
+                                                       Text="{Binding Alive}" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- ==== Chronicle card: fixed dark, console-like in both themes ==== -->
+                    <Border Classes="card" Background="#0C1220" BorderBrush="#1C2435">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="cap" Text="ХРОНИКА НАБЛЮДЕНИЙ"/>
+                            <ScrollViewer MaxHeight="210" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding EventLog}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:EventEntry">
+                                            <StackPanel Orientation="Horizontal" Margin="0,1">
+                                                <TextBlock Classes="mono" FontSize="11.5" Foreground="#4D5A74"
+                                                           Text="{Binding TickLabel}" Width="56"/>
+                                                <TextBlock Classes="mono" FontSize="11.5"
+                                                           Foreground="{Binding Brush}"
+                                                           Text="{Binding Message}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Classes="mono" FontSize="11.5" Foreground="#4D5A74" Text="—  тишина"
+                                       IsVisible="{Binding !EventLog.Count}"/>
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
 
 </Window>

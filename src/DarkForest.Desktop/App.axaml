@@ -8,8 +8,144 @@
     <Application.DataTemplates>
         <local:ViewLocator/>
     </Application.DataTemplates>
-  
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- Beacon gold as the accent so stock controls (sliders, checks) match the palette. -->
+            <Color x:Key="SystemAccentColor">#F5B942</Color>
+            <Color x:Key="SystemAccentColorDark1">#D9A032</Color>
+            <Color x:Key="SystemAccentColorDark2">#BC8824</Color>
+            <Color x:Key="SystemAccentColorDark3">#9F7118</Color>
+            <Color x:Key="SystemAccentColorLight1">#F7C45F</Color>
+            <Color x:Key="SystemAccentColorLight2">#F9CF7D</Color>
+            <Color x:Key="SystemAccentColorLight3">#FBDA9B</Color>
+
+            <ResourceDictionary.ThemeDictionaries>
+                <!-- Dark: the reference palette verbatim — void, abyss cards, ink text. -->
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#060A13"/>
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#0C1220"/>
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#1C2435"/>
+                    <SolidColorBrush x:Key="InkBrush" Color="#C8D2E4"/>
+                    <SolidColorBrush x:Key="DimBrush" Color="#76829C"/>
+                    <SolidColorBrush x:Key="FaintBrush" Color="#5B6680"/>
+                    <SolidColorBrush x:Key="BeaconBrush" Color="#F5B942"/>
+                    <SolidColorBrush x:Key="RuinBrush" Color="#E8554D"/>
+                    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#141C30"/>
+                    <SolidColorBrush x:Key="ControlHoverBorderBrush" Color="#3A465E"/>
+                    <SolidColorBrush x:Key="PrimaryBackgroundBrush" Color="#2A2310"/>
+                    <SolidColorBrush x:Key="PrimaryBorderBrush" Color="#73F5B942"/>
+                    <SolidColorBrush x:Key="SegmentOnBackgroundBrush" Color="#1B2336"/>
+                </ResourceDictionary>
+
+                <!-- Light: same structure, softened for paper-white cards. The galaxy
+                     canvas and the chronicle keep their own fixed dark colours. -->
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#EEF1F7"/>
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#D9DEE9"/>
+                    <SolidColorBrush x:Key="InkBrush" Color="#1F2738"/>
+                    <SolidColorBrush x:Key="DimBrush" Color="#5D6880"/>
+                    <SolidColorBrush x:Key="FaintBrush" Color="#76839C"/>
+                    <SolidColorBrush x:Key="BeaconBrush" Color="#A87B14"/>
+                    <SolidColorBrush x:Key="RuinBrush" Color="#C43A33"/>
+                    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#E7EBF3"/>
+                    <SolidColorBrush x:Key="ControlHoverBorderBrush" Color="#B9C2D4"/>
+                    <SolidColorBrush x:Key="PrimaryBackgroundBrush" Color="#F7ECD2"/>
+                    <SolidColorBrush x:Key="PrimaryBorderBrush" Color="#C9A13E"/>
+                    <SolidColorBrush x:Key="SegmentOnBackgroundBrush" Color="#DFE6F2"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
+
+        <!-- Cards: the panel building block of the reference layout. -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,12"/>
+        </Style>
+
+        <!-- Card captions: small uppercase letterspaced headers. -->
+        <Style Selector="TextBlock.cap">
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="LetterSpacing" Value="2.4"/>
+            <Setter Property="Foreground" Value="{DynamicResource DimBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+
+        <Style Selector="TextBlock.dim">
+            <Setter Property="Foreground" Value="{DynamicResource DimBrush}"/>
+        </Style>
+
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Menlo,monospace"/>
+        </Style>
+
+        <!-- Buttons in the reference style: flat dark plates with subtle borders. -->
+        <Style Selector="Button.df">
+            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+        </Style>
+        <Style Selector="Button.df:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlHoverBorderBrush}"/>
+        </Style>
+        <Style Selector="Button.df.primary">
+            <Setter Property="Background" Value="{DynamicResource PrimaryBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BeaconBrush}"/>
+        </Style>
+        <Style Selector="Button.df.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PrimaryBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BeaconBrush}"/>
+        </Style>
+
+        <!-- Segmented radio buttons (speed and mode selectors). -->
+        <Style Selector="RadioButton.seg">
+            <Setter Property="Foreground" Value="{DynamicResource DimBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Menlo,monospace"/>
+            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="SegmentBorder"
+                            Background="Transparent"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.seg:checked">
+            <Setter Property="Foreground" Value="{DynamicResource BeaconBrush}"/>
+        </Style>
+        <Style Selector="RadioButton.seg:checked /template/ Border#SegmentBorder">
+            <Setter Property="Background" Value="{DynamicResource SegmentOnBackgroundBrush}"/>
+        </Style>
+        <Style Selector="RadioButton.seg:pointerover /template/ Border#SegmentBorder">
+            <Setter Property="Background" Value="{DynamicResource SegmentOnBackgroundBrush}"/>
+        </Style>
+
+        <!-- Group frame around a row of segments. -->
+        <Style Selector="Border.seggroup">
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+        </Style>
     </Application.Styles>
 </Application>
