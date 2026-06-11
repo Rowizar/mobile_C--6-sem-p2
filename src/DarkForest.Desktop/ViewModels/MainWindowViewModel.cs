@@ -23,7 +23,6 @@ public partial class MainWindowViewModel : ViewModelBase
 {
     // Timer interval per speed level (level 1..6 → slow..fast).
     private static readonly int[] IntervalsMs = { 800, 400, 200, 100, 50, 25 };
-    private const int StartingStars = 200;
     private const int MaxTicks = 3000;
     private const int MaxLogEntries = 200;
 
@@ -77,6 +76,17 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private GalaxyFrame? _currentFrame;
     [ObservableProperty] private SparkData? _sparkData;
     [ObservableProperty] private int? _selectedCivId;
+
+    // ---- World parameters (sliders; take effect on the next restart) ----
+    // Declared as double because Slider.Value is double; BuildConfig rounds the
+    // integral ones. Defaults mirror SimulationConfig's defaults.
+    [ObservableProperty] private double _starCount = 200;
+    [ObservableProperty] private double _hiderCount = 8;
+    [ObservableProperty] private double _hunterCount = 5;
+    [ObservableProperty] private double _broadcasterCount = 8;
+    [ObservableProperty] private double _sensitivity = 1000;
+    [ObservableProperty] private double _signalSpeed = 20;
+    [ObservableProperty] private double _strikeSpeed = 50;
 
     // Parameterless ctor for the XAML previewer; uses default settings.
     public MainWindowViewModel() : this(new AppSettings())
@@ -258,6 +268,12 @@ public partial class MainWindowViewModel : ViewModelBase
     private void StartNewRun()
     {
         Pause();
+
+        // The engine refuses an empty starting population; if every strategy
+        // slider was dragged to zero, nudge one back in (visible on the slider).
+        if ((int)Math.Round(HiderCount) + (int)Math.Round(HunterCount) + (int)Math.Round(BroadcasterCount) == 0)
+            HiderCount = 1;
+
         _config = BuildConfig();
         _engine = new SimulationEngine(_config);
         SubscribeToEvents(_engine);
@@ -411,14 +427,17 @@ public partial class MainWindowViewModel : ViewModelBase
     private SimulationConfig BuildConfig() => new()
     {
         Seed = Seed,
-        StarCount = StartingStars,
+        StarCount = (int)Math.Round(StarCount),
         Ticks = MaxTicks,
         Mode = Mode,
+        DetectionSensitivity = Sensitivity,
+        SignalSpeed = SignalSpeed,
+        StrikeSpeed = StrikeSpeed,
         StartingStrategies = new[]
         {
-            new StrategyAllocation(StrategyCatalog.Create("hider"), 8),
-            new StrategyAllocation(StrategyCatalog.Create("hunter"), 5),
-            new StrategyAllocation(StrategyCatalog.Create("broadcaster"), 8),
+            new StrategyAllocation(StrategyCatalog.Create("hider"), (int)Math.Round(HiderCount)),
+            new StrategyAllocation(StrategyCatalog.Create("hunter"), (int)Math.Round(HunterCount)),
+            new StrategyAllocation(StrategyCatalog.Create("broadcaster"), (int)Math.Round(BroadcasterCount)),
         },
     };
 

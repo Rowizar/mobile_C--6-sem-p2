@@ -145,6 +145,79 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- ==== Parameters card (take effect on restart) ==== -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="cap" Text="ПАРАМЕТРЫ · ПРИ РЕСТАРТЕ"/>
+
+                            <DockPanel>
+                                <TextBlock Classes="dim" FontSize="12.5" Text="Звёзды" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" MinWidth="44" TextAlignment="Right"
+                                           Foreground="{DynamicResource BeaconBrush}" VerticalAlignment="Center"
+                                           Text="{Binding StarCount, StringFormat={}{0:F0}}"/>
+                                <Slider Minimum="100" Maximum="400" TickFrequency="10" IsSnapToTickEnabled="True"
+                                        Value="{Binding StarCount}" Margin="10,0" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DockPanel>
+                                <TextBlock Classes="dim" FontSize="12.5" Text="Hider" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" MinWidth="44" TextAlignment="Right"
+                                           Foreground="{DynamicResource BeaconBrush}" VerticalAlignment="Center"
+                                           Text="{Binding HiderCount, StringFormat={}{0:F0}}"/>
+                                <Slider Minimum="0" Maximum="15" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        Value="{Binding HiderCount}" Margin="10,0" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DockPanel>
+                                <TextBlock Classes="dim" FontSize="12.5" Text="Hunter" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" MinWidth="44" TextAlignment="Right"
+                                           Foreground="{DynamicResource BeaconBrush}" VerticalAlignment="Center"
+                                           Text="{Binding HunterCount, StringFormat={}{0:F0}}"/>
+                                <Slider Minimum="0" Maximum="15" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        Value="{Binding HunterCount}" Margin="10,0" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DockPanel>
+                                <TextBlock Classes="dim" FontSize="12.5" Text="Broadcaster" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" MinWidth="44" TextAlignment="Right"
+                                           Foreground="{DynamicResource BeaconBrush}" VerticalAlignment="Center"
+                                           Text="{Binding BroadcasterCount, StringFormat={}{0:F0}}"/>
+                                <Slider Minimum="0" Maximum="15" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        Value="{Binding BroadcasterCount}" Margin="10,0" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DockPanel>
+                                <TextBlock Classes="dim" FontSize="12.5" Text="Чувствительность" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" MinWidth="44" TextAlignment="Right"
+                                           Foreground="{DynamicResource BeaconBrush}" VerticalAlignment="Center"
+                                           Text="{Binding Sensitivity, StringFormat={}{0:F0}}"/>
+                                <Slider Minimum="100" Maximum="5000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                        Value="{Binding Sensitivity}" Margin="10,0" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DockPanel>
+                                <TextBlock Classes="dim" FontSize="12.5" Text="Скорость сигнала" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" MinWidth="44" TextAlignment="Right"
+                                           Foreground="{DynamicResource BeaconBrush}" VerticalAlignment="Center"
+                                           Text="{Binding SignalSpeed, StringFormat={}{0:F0}}"/>
+                                <Slider Minimum="5" Maximum="50" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        Value="{Binding SignalSpeed}" Margin="10,0" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DockPanel>
+                                <TextBlock Classes="dim" FontSize="12.5" Text="Скорость удара" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" MinWidth="44" TextAlignment="Right"
+                                           Foreground="{DynamicResource BeaconBrush}" VerticalAlignment="Center"
+                                           Text="{Binding StrikeSpeed, StringFormat={}{0:F0}}"/>
+                                <Slider Minimum="10" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True"
+                                        Value="{Binding StrikeSpeed}" Margin="10,0" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <TextBlock Classes="dim" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"
+                                       Text="Чувствительность — главная ручка тёмного леса: чем выше, тем раньше чужих замечают. Удар обгоняет сигнал — иначе охота вырождается."/>
+                        </StackPanel>
+                    </Border>
+
                     <!-- ==== Stats card ==== -->
                     <Border Classes="card">
                         <StackPanel Spacing="4">
